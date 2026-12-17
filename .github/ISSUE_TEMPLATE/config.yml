@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report (private)
+    url: https://github.com/mkay489/flipper-one-demo/security/advisories/new
+    about: Report vulnerabilities affecting the web app privately.
+  - name: Legal / brand concern
+    url: https://github.com/mkay489/flipper-one-demo/security/advisories/new
+    about: Rights holders can use the private reporting route. See docs/LEGAL.md.

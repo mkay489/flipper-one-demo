@@ -1,0 +1,94 @@
+Flipper One Demo
+================
+
+An independent, unofficial, simulation-only interaction study inspired by the
+Flipper One handheld. It is not affiliated with, endorsed by, or sponsored by
+Flipper Devices Inc. "Flipper One", "Flipper", "FlipCTL" and "Flipper OS" are
+names or trademarks of Flipper Devices Inc. and are used only to describe the
+subject of this study. Apart from the MIT-licensed device render described
+below, no official logos, product photography, UI artwork or firmware binaries
+are included in this repository.
+
+Original project code and documentation
+----------------------------------------
+Copyright (c) 2026 Flipper One Demo contributors.
+Licensed under the MIT License (see LICENSE).
+
+Bundled runtime dependencies
+----------------------------
+- React, ReactDOM, scheduler — MIT — Copyright (c) Meta Platforms, Inc. and affiliates.
+  Full texts: LICENSES/React-MIT.txt, LICENSES/ReactDOM-MIT.txt, LICENSES/scheduler-MIT.txt.
+
+Pixel fonts (public/fonts/flipctl/)
+-----------------------------------
+- HaxrCorp 4090 (FlipCTL) — CC BY-SA 3.0 — adaptation by Flipper Devices Inc. (2026)
+  of "HaxrCorp 4089" by sahwar (2009), FontStruct.
+  https://fontstruct.com/fontstructions/show/192981/haxrcorp_4089
+  Loaded in the UI under the family name "OpenMono".
+  Full text: LICENSES/HaxrCorp4090-FlipCTL.txt (also public/licenses/).
+- Busy9px (FlipCTL) — MIT — Copyright (c) 2026 Flipper Devices Inc.; Busy9px by
+  Yana Odobesku and Lunev Mikhail. Full text: LICENSES/Busy9px-FlipCTL.txt.
+- Born2bSportyV2 (FlipCTL) — The Unlicense / public domain — based on
+  "Born2bSportyV2" by JapanYoshi. Full text: LICENSES/Born2bSportyV2-FlipCTL.txt.
+
+The unverified `HaxrCorp-4089.woff2` file that was present in the research
+workspace is NOT included in this repository or its releases.
+
+UI font (public/fonts/Inter-Variable.woff2)
+------------------------------------------
+- Inter — SIL Open Font License 1.1 — Copyright (c) 2016 The Inter Project Authors.
+  Full text: LICENSES/Inter.txt (also public/licenses/).
+
+UI sprites and reference app icons (public/assets/icons/)
+---------------------------------------------------------
+- Base UI icons: derived from flipctl-slint (https://github.com/flipperdevices/flipctl-slint),
+  MIT, Copyright (c) 2026 Flipper Devices. Covered by REUSE.toml in that repository.
+  Full text: LICENSES/flipctl-slint-MIT.txt.
+- `lab-*.png` app icons: extracted from flipctl-apps
+  (https://github.com/flipperdevices/flipctl-apps), MIT, Copyright (c) 2026 Flipper Devices.
+  Full text: LICENSES/flipctl-apps-MIT.txt.
+- App catalog names, runtime labels and descriptions in `src/flipper/lab/catalog.ts`
+  and `src/flipper/data.ts` are original demo metadata modelled on the public
+  flipctl-apps catalog (MIT).
+
+Device render (public/assets/device.png)
+----------------------------------------
+- The device image is the front render of the Flipper One from flipctl-slint
+  (https://github.com/flipperdevices/flipctl-slint), file
+  `crates/flipper-ui/assets/remote/device.png`. Copyright (c) 2026 Flipper
+  Devices. License: MIT (covered by the `crates/**` annotation in REUSE.toml).
+  Full text: LICENSES/flipctl-slint-MIT.txt (also public/licenses/).
+- Source copy: `brand/device-reference.png` (unmodified, 2048×1080 RGBA).
+- Shipped copy: `public/assets/device.png` (1740×743 RGBA; cropped to the
+  device bounding box plus 24 px transparent padding, no pixel changes; the
+  screen area is already transparent in the source and serves as the cutout
+  for the live LCD canvas).
+- The render visibly shows the Flipper One design, the "FLIPPER" wordmark and
+  the "PORTABLE LINUX COMPUTER", "ETH 0", "ETH 1", "WI-FI", "LINK" and "MIC"
+  markings. These are used only for factual depiction of the subject of this
+  unofficial study. The MIT license covers copyright in the asset; it does not
+  grant any trademark rights in the Flipper name, logo or trade dress. The
+  project name and UI brand use “Flipper One Demo” with a clear unofficial
+  disclaimer and do not imply affiliation or endorsement. See docs/LEGAL.md.
+
+Brand mark and favicon
+----------------------
+- The amber chamfered "F" monogram used in the favicon, loader, header and
+  footer is an original drawing created for Flipper One Demo (MIT). It is not
+  derived from the Flipper logo or wordmark.
+
+Names referenced nominatively (no code or assets bundled)
+---------------------------------------------------------
+Doom, Kodi, Plex, Chromium, Debian, KDE, Python, JavaScript/QuickJS, USB, HDMI,
+Wi-Fi, Bluetooth, WireGuard, OpenVPN, IKEv2, Meshtastic, MeshCore, Reticulum
+and any other product names are used only to describe simulated scenarios or
+compatibility targets. All trademarks remain the property of
+their respective owners. No game data, media, code or artwork from those
+projects is bundled; all simulated screens are original procedural drawings.
+
+Simulation-only notice
+----------------------
+All readings, scans, devices, networks, signals, media and telemetry shown in
+this project are generated mock data. The demo does not access the host
+network, radio hardware, USB, serial ports, Bluetooth, cameras, microphones
+or any real device. See SECURITY.md.

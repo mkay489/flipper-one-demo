@@ -1,0 +1,56 @@
+name: Feature or app request
+description: Suggest a new simulated app, flow or polish item.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Flipper One Demo is simulation-only. Requests for real scanning, packet injection, radio transmission, credential capture or device access will be closed. Please use original wording and do not paste proprietary documentation or assets.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Apps / catalog
+        - Boot menu / OS profiles
+        - TV Media Box
+        - Desktop Mode
+        - SDR / FPV
+        - Network & security lab
+        - Expansion Bay modules
+        - Accessibility / mobile
+        - Docs / tooling
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing or awkward?
+      description: Describe the user need, not only the proposed solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed simulation
+      description: How should it work on the 256×144 panel, TV or desktop, and which keys should drive it?
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Public sources
+      description: Optional links to public announcements, docs or open-source repos. Only public, non-proprietary material.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: This request is for a simulation only, with no real network, radio or device access.
+          required: true
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I have not copied proprietary text, images or code into this request.
+          required: true

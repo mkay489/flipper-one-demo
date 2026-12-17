@@ -1,0 +1,355 @@
+/* Device stage: Flipper One render with the live LCD canvas beneath the screen cutout. */
+
+.stage {
+  --stage-bg: var(--bg, #0b0c0d);
+  --stage-orange: var(--orange, #ff8200);
+  --stage-soft: var(--soft, #d9d9d9);
+  --stage-muted: var(--muted, #98968f);
+
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+}
+
+/* Soft amber underlight bleeding out from behind the display. */
+.stage::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  left: 27%;
+  right: 27%;
+  top: 22%;
+  bottom: 34%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 130, 0, 0.16), rgba(255, 130, 0, 0) 76%);
+  filter: blur(26px);
+  opacity: 0.85;
+}
+
+.stage--off::before {
+  opacity: 0.2;
+}
+
+.stage__device {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  aspect-ratio: 1740 / 743;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage__screen {
+  position: absolute;
+  left: 33.7931%;
+  top: 22.4764%;
+  width: 33.8506%;
+  height: 44.6837%;
+  z-index: 1;
+  display: block;
+  background: #000;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.stage__photo {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 28px 48px rgba(0, 0, 0, 0.5));
+}
+
+.stage__glass {
+  position: absolute;
+  left: 33.7931%;
+  top: 22.4764%;
+  width: 33.8506%;
+  height: 44.6837%;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 16px rgba(0, 0, 0, 0.5),
+    inset 0 0 2px 1px rgba(0, 0, 0, 0.65);
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.04) 0%,
+    rgba(255, 255, 255, 0) 24%,
+    rgba(255, 255, 255, 0) 76%,
+    rgba(255, 255, 255, 0.012) 100%
+  );
+}
+
+.stage__glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 0 39%,
+    rgba(255, 255, 255, 0.026) 39% 43%,
+    transparent 43% 100%
+  );
+  mix-blend-mode: screen;
+}
+
+.stage--off .stage__glass {
+  box-shadow:
+    inset 0 0 18px rgba(0, 0, 0, 0.85),
+    inset 0 0 2px 1px rgba(0, 0, 0, 0.75);
+}
+
+/* Hotspots sit above the render and match DEVICE_ZONES percent geometry. */
+
+.hotspot {
+  position: absolute;
+  z-index: 4;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hotspot:hover,
+.hotspot.is-active,
+.hotspot:focus-visible {
+  z-index: 7;
+}
+
+.hotspot--touchpad {
+  cursor: grab;
+  touch-action: none;
+}
+
+.hotspot--touchpad:active {
+  cursor: grabbing;
+}
+
+.hotspot__shape {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  border-radius: 7%;
+  background: transparent;
+  box-shadow: inset 0 0 0 0 transparent;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.hotspot--touchpad .hotspot__shape {
+  border-radius: 14%;
+}
+
+.hotspot--pad .hotspot__shape {
+  border-radius: 32%;
+}
+
+.hotspot--round .hotspot__shape {
+  border-radius: 50%;
+}
+
+.hotspot--cut .hotspot__shape {
+  border-radius: 0;
+  clip-path: polygon(0 0, 86% 0, 100% 14%, 100% 100%, 14% 100%, 0 86%);
+}
+
+.hotspot:active .hotspot__shape {
+  background: rgba(255, 130, 0, 0.24);
+}
+
+.hotspot.is-active .hotspot__shape,
+.hotspot:focus-visible .hotspot__shape {
+  background: rgba(255, 130, 0, 0.16);
+  box-shadow:
+    inset 0 0 0 2px var(--stage-orange),
+    0 0 22px rgba(255, 130, 0, 0.3);
+}
+
+.hotspot__label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  z-index: 6;
+  display: block;
+  padding: 6px 9px 5px;
+  border: 1px solid rgba(255, 130, 0, 0.58);
+  background: var(--stage-bg);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  color: var(--stage-orange);
+  font-family: "OpenMono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 5px);
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
+}
+
+.hotspot__label::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 10px;
+  background: rgba(255, 130, 0, 0.6);
+  transform: translateX(-50%);
+}
+
+.hotspot--label-below .hotspot__label {
+  top: calc(100% + 10px);
+  bottom: auto;
+  transform: translate(-50%, -5px);
+}
+
+.hotspot--label-below .hotspot__label::after {
+  top: auto;
+  bottom: 100%;
+}
+
+.hotspot.is-active .hotspot__label,
+.hotspot:focus-visible .hotspot__label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (hover: hover) {
+  .hotspot:hover .hotspot__shape {
+    background: rgba(255, 130, 0, 0.16);
+    box-shadow:
+      inset 0 0 0 2px var(--stage-orange),
+      0 0 22px rgba(255, 130, 0, 0.3);
+  }
+
+  .hotspot:hover .hotspot__label {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Standby hint inside the render's empty lower margin. */
+
+.stage__offhint {
+  position: absolute;
+  left: 50%;
+  bottom: 9.5%;
+  z-index: 5;
+  display: block;
+  transform: translateX(-50%);
+  padding: 8px 12px 7px;
+  border: 1px solid rgba(255, 130, 0, 0.5);
+  border-left: 3px solid var(--stage-orange);
+  background: rgba(11, 12, 13, 0.94);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: var(--stage-orange);
+  font-family: "OpenMono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: stage-offhint-pulse 2.8s ease-in-out infinite;
+}
+
+.stage__offhint kbd {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 2px 5px 1px;
+  border: 0;
+  background: var(--stage-orange);
+  color: #0b0c0d;
+  font: inherit;
+  line-height: 1;
+}
+
+.stage .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes stage-offhint-pulse {
+  0%,
+  100% {
+    border-color: rgba(255, 130, 0, 0.5);
+    border-left-color: var(--stage-orange);
+  }
+  50% {
+    border-color: rgba(255, 130, 0, 0.88);
+    border-left-color: var(--stage-orange);
+  }
+}
+
+@media (max-width: 720px) {
+  .hotspot__label {
+    padding: 5px 7px 4px;
+    font-size: 9px;
+  }
+
+  .stage__offhint {
+    bottom: 8.5%;
+    padding: 7px 9px 6px;
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+}
+
+@media (pointer: coarse) {
+  .hotspot__label {
+    padding: 6px 8px 5px;
+    font-size: 10px;
+  }
+
+  .stage__offhint {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hotspot__shape,
+  .hotspot__label {
+    transition: none;
+  }
+
+  .stage__offhint {
+    animation: none;
+  }
+}

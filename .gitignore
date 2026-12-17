@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Local research clones and notes (do not publish)
+reference/
+FLIPPER_ONE_CONTEXT.md
+
+# Test / preview output
+shots/
+coverage/
+playwright-report/
+test-results/
+
+# Deployment and local tooling
+.vercel/
+.vercelignore
+.env
+.env.*
+!.env.example
+*.local
+tmp/
+temp/
+public/flipper-one-dist.tar.gz
+*.tar.gz
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*~
