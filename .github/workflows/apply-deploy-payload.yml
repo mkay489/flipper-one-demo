@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           ready=true
-          for f in patch.sha256 part-0 part-1 part-2; do
+          for f in patch.sha256 part-00 part-01 part-02 part-03 part-04 part-05 part-06 part-07 part-08 part-09 part-10 part-11 part-12; do
             if [ ! -f ".deploy-archive/$f" ]; then ready=false; fi
           done
           echo "ready=$ready" >> "$GITHUB_OUTPUT"
@@ -34,7 +34,7 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: |
           set -euo pipefail
-          cat .deploy-archive/part-0 .deploy-archive/part-1 .deploy-archive/part-2 | tr -d '\n' | base64 -d | xz -dc > /tmp/changes.patch
+          cat .deploy-archive/part-?? | tr -d '\n' | base64 -d | xz -dc > /tmp/changes.patch
           echo "$(cat .deploy-archive/patch.sha256)  /tmp/changes.patch" | sha256sum -c -
           git apply --whitespace=nowarn /tmp/changes.patch
           rm -rf .deploy-archive .github/workflows/apply-deploy-payload.yml
