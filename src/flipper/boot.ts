@@ -1,4 +1,5 @@
 import { OS_PROFILES } from "./data";
+import { withToast } from "./toast";
 import { createTvState } from "./tv";
 import type {
   BootState,
@@ -113,10 +114,6 @@ function withBoot(state: DemoState, patch: Partial<BootState>): DemoState {
   return { ...state, boot: { ...state.boot, ...patch } };
 }
 
-function withToast(state: DemoState, text: string, now: number, ms = 1400): DemoState {
-  return { ...state, toast: { text, until: now + ms } };
-}
-
 function enterMcu(state: DemoState): DemoState {
   return {
     ...state,
@@ -180,11 +177,11 @@ function enterInstaller(state: DemoState, now: number): DemoState {
 
 function backToBootMenu(state: DemoState, now: number, text?: string): DemoState {
   const index = clamp(state.bootMenuIndex, 0, Math.max(0, state.profiles.length - 1));
-  return {
+  const base: DemoState = {
     ...state,
     powered: "bootmenu",
     modal: null,
-    toast: text ? { text, until: now + 1700 } : null,
+    toast: null,
     switcher: { open: false, index: 0 },
     pressedKey: null,
     pressedUntil: 0,
@@ -200,6 +197,7 @@ function backToBootMenu(state: DemoState, now: number, text?: string): DemoState
       modeLines: [],
     },
   };
+  return text ? withToast(base, text, now, 1700) : base;
 }
 
 function bootSelected(state: DemoState, now: number): DemoState {

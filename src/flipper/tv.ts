@@ -1,5 +1,48 @@
 import { TV_DEFAULT_SETTINGS, TV_SECTIONS, TV_SETTINGS_ROWS } from "./data";
+import { labToast } from "./lab/contract";
 import type { DemoState, TvAction, TvState } from "./types";
+
+const SLEEP_ROW = 6;
+const SLEEP_MINUTES = [0, 1, 5, 15, 30];
+const MINUTE_MS = 60_000;
+
+function itemKey(tv: TvState): string {
+  return `${tv.section}:${tv.index}`;
+}
+
+function formatClock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function setSleepSetting(tv: TvState, value: number): TvState {
+  const values = [...tv.settingValues];
+  values[SLEEP_ROW] = value;
+  return { ...tv, settingValues: values, sleepDeadline: 0 };
+}
+
+function clearSleepTimer(tv: TvState): TvState {
+  if (tv.sleepDeadline === 0 && (tv.settingValues[SLEEP_ROW] ?? 0) === 0) return tv;
+  return setSleepSetting(tv, 0);
+}
+
+/** Save a video position so the next open can resume where playback stopped. */
+function saveVideoProgress(tv: TvState, type: "save" | "clear" = "save"): TvState {
+  const section = TV_SECTIONS[tv.section];
+  const item = section?.items[tv.index];
+  if (!item || item.kind !== "video") return tv;
+  const key = itemKey(tv);
+  const duration = Math.max(1, tv.duration || item.duration || 600);
+  const progress = { ...tv.progress };
+  if (type === "clear") {
+    delete progress[key];
+  } else if (tv.position > 5 && tv.position < duration - 5) {
+    progress[key] = tv.position;
+  } else {
+    delete progress[key];
+  }
+  return { ...tv, progress };
+}
 
 export function createTvState(now: number): TvState {
   return {
@@ -15,6 +58,8 @@ export function createTvState(now: number): TvState {
     lastTickAt: now,
     addons: [true, true, true, true],
     settingValues: [...TV_DEFAULT_SETTINGS],
+    progress: {},
+    sleepDeadline: 0,
   };
 }
 
@@ -86,11 +131,16 @@ function mod(value: number, length: number): number {
   return ((value % length) + length) % length;
 }
 
-function cycleSetting(tv: TvState, index: number, direction: number): TvState {
+function cycleSetting(tv: TvState, index: number, direction: number, now: number): TvState {
   const row = TV_SETTINGS_ROWS[index];
   if (!row || row.options.length <= 1) return tv;
   const values = [...tv.settingValues];
-  values[index] = mod((values[index] ?? 0) + direction, row.options.length);
+  const value = mod((values[index] ?? 0) + direction, row.options.length);
+  values[index] = value;
+  if (index === SLEEP_ROW) {
+    const minutes = SLEEP_MINUTES[value] ?? 0;
+    return { ...tv, settingValues: values, sleepDeadline: minutes > 0 ? now + minutes * MINUTE_MS : 0 };
+  }
   return { ...tv, settingValues: values };
 }
 
@@ -105,7 +155,7 @@ function openSelected(tv: TvState, now: number): TvState {
     addons[tv.index] = !addons[tv.index];
     return { ...tv, addons };
   }
-  if (tvIsSettings(tv)) return cycleSetting(tv, tv.index, 1);
+  if (tvIsSettings(tv)) return cycleSetting(tv, tv.index, 1, now);
   const section = TV_SECTIONS[tv.section];
   const item = section?.items[tv.index];
   if (!item) return tv;
@@ -121,14 +171,32 @@ function openSelected(tv: TvState, now: number): TvState {
       lastTickAt: now,
     };
   }
+  const duration = item.duration ?? 600;
+  const saved = item.kind === "video" ? tv.progress[`${tv.section}:${tv.index}`] ?? 0 : 0;
+  const position = saved > 5 && saved < duration - 5 ? saved : 0;
   return {
     ...tv,
     mode: "player",
     playing: true,
-    position: 0,
-    duration: item.duration ?? 600,
+    position,
+    duration,
     lastTickAt: now,
   };
+}
+
+/** Open the selected item from browse mode and toast when resuming a video. */
+function openSelectedWithState(state: DemoState, now: number): DemoState {
+  const before = state.tv;
+  const next = openSelected(before, now);
+  if (next === before) return state;
+  const item = TV_SECTIONS[next.section]?.items[next.index];
+  const resumed =
+    next.mode === "player" &&
+    item?.kind === "video" &&
+    next.position > 5 &&
+    next.position === (before.progress[`${next.section}:${next.index}`] ?? 0);
+  const opened = { ...state, tv: next };
+  return resumed ? labToast(opened, `Resume: ${item?.title} at ${formatClock(next.position)}`, now, 1300) : opened;
 }
 
 export function applyTvAction(state: DemoState, action: TvAction, now: number): DemoState {
@@ -143,15 +211,13 @@ export function applyTvAction(state: DemoState, action: TvAction, now: number): 
 
   if (action === "stop") {
     if (tv.mode === "browse") return state;
-    tv = { ...tv, mode: "browse", playing: false, position: 0, photoElapsed: 0 };
+    if (tv.mode === "player") tv = saveVideoProgress(tv, "save");
+    tv = clearSleepTimer({ ...tv, mode: "browse", playing: false, position: 0, photoElapsed: 0 });
     return { ...state, tv };
   }
 
   if (action === "playpause") {
-    if (tv.mode === "browse") {
-      tv = openSelected(tv, now);
-      return tv === state.tv ? state : { ...state, tv };
-    }
+    if (tv.mode === "browse") return openSelectedWithState(state, now);
     tv = togglePlay(tv, now);
     return { ...state, tv };
   }
@@ -174,7 +240,8 @@ export function applyTvAction(state: DemoState, action: TvAction, now: number): 
         tv = { ...tv, volume: clamp(tv.volume - 5, 0, 100) };
         break;
       case "back":
-        tv = { ...tv, mode: "browse", playing: false, position: 0, lastTickAt: now };
+        tv = saveVideoProgress(tv, "save");
+        tv = clearSleepTimer({ ...tv, mode: "browse", playing: false, position: 0, lastTickAt: now });
         break;
       default:
         break;
@@ -195,7 +262,7 @@ export function applyTvAction(state: DemoState, action: TvAction, now: number): 
         tv = { ...tv, index: mod(tv.index + 1, count), photoElapsed: 0, lastTickAt: now };
         break;
       case "back":
-        tv = { ...tv, mode: "browse", playing: false, photoElapsed: 0 };
+        tv = clearSleepTimer({ ...tv, mode: "browse", playing: false, photoElapsed: 0 });
         break;
       default:
         break;
@@ -219,17 +286,16 @@ export function applyTvAction(state: DemoState, action: TvAction, now: number): 
     }
     case "left":
       if (tv.focus === "content") {
-        if (tvIsSettings(tv)) tv = cycleSetting(tv, tv.index, -1);
+        if (tvIsSettings(tv)) tv = cycleSetting(tv, tv.index, -1, now);
         else tv = { ...tv, focus: "sidebar" };
       }
       break;
     case "right":
       if (tv.focus === "sidebar") tv = { ...tv, focus: "content" };
-      else if (tvIsSettings(tv)) tv = cycleSetting(tv, tv.index, 1);
+      else if (tvIsSettings(tv)) tv = cycleSetting(tv, tv.index, 1, now);
       break;
     case "ok":
-      tv = openSelected(tv, now);
-      break;
+      return openSelectedWithState(state, now);
     case "back":
       if (tv.focus === "content") tv = { ...tv, focus: "sidebar" };
       else if (tv.section !== 0) tv = { ...tv, section: 0, index: 0 };
@@ -243,16 +309,43 @@ export function applyTvAction(state: DemoState, action: TvAction, now: number): 
 export function tickTv(state: DemoState, now: number, visible: boolean): DemoState {
   const tv = state.tv;
   if (!visible) return state;
+
+  // Sleep timer expires while playing, or silently resets if it ran out in the menu.
+  if (tv.sleepDeadline > 0 && now >= tv.sleepDeadline) {
+    if ((tv.mode === "player" || tv.mode === "slideshow") && tv.playing) {
+      let stopped = tv.mode === "player" ? saveVideoProgress(tv, "save") : tv;
+      stopped = clearSleepTimer({ ...stopped, mode: "browse", playing: false, position: 0, photoElapsed: 0 });
+      return labToast({ ...state, tv: stopped }, "Sleep timer: playback stopped", now, 1600);
+    }
+    if (tv.mode === "browse") {
+      return { ...state, tv: clearSleepTimer(tv) };
+    }
+  }
+
   const active = (tv.mode === "player" || tv.mode === "slideshow") && tv.playing;
   if (!active) return state;
   const dt = clamp((now - tv.lastTickAt) / 1000, 0, 0.25);
   if (dt <= 0) return state;
   let next: TvState = { ...tv, lastTickAt: now };
   if (tv.mode === "player") {
+    const section = TV_SECTIONS[tv.section];
+    const item = section?.items[tv.index];
     const duration = tv.duration > 0 ? tv.duration : 1;
-    let position = tv.position + dt;
-    if (position >= duration) position %= duration;
-    next = { ...next, position };
+    const position = tv.position + dt;
+    if (position >= duration) {
+      if (item?.kind === "video") {
+        // Finished: clear saved progress and return to the library.
+        next = clearSleepTimer({ ...next, progress: { ...tv.progress }, mode: "browse", playing: false, position: 0, photoElapsed: 0 });
+        delete next.progress[itemKey(tv)];
+        return labToast({ ...state, tv: next }, "Playback finished", now, 1300);
+      }
+      next = { ...next, position: position % duration };
+    } else {
+      next = { ...next, position };
+      if (item?.kind === "video") {
+        next = { ...next, progress: { ...tv.progress, [itemKey(tv)]: position } };
+      }
+    }
   } else if (tv.mode === "slideshow") {
     const count = Math.max(1, TV_SECTIONS[tv.section]?.items.length ?? 1);
     let elapsed = tv.photoElapsed + dt;

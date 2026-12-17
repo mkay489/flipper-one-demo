@@ -1036,6 +1036,9 @@ export const TV_SETTINGS_ROWS: Array<{ label: string; options: string[] }> = [
   { label: "Skin", options: ["Amber", "Estuary"] },
   { label: "Profile", options: ["TV Media Box"] },
   { label: "Updates", options: ["Off", "Auto"] },
+  { label: "Sleep timer", options: ["Off", "1 min", "5 min", "15 min", "30 min"] },
+  { label: "Subtitles", options: ["Off", "English", "German"] },
+  { label: "Audio track", options: ["English 5.1", "English Stereo", "German 5.1"] },
 ];
 
-export const TV_DEFAULT_SETTINGS = [0, 1, 1, 0, 0, 1];
+export const TV_DEFAULT_SETTINGS = [0, 1, 1, 0, 0, 1, 0, 0, 0];

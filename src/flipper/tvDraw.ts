@@ -1726,29 +1726,32 @@ function drawBrowse(ctx: CanvasRenderingContext2D, state: DemoState, now: number
   });
 
   if (section.id === "settings") {
-    const rowH = 32;
-    const gap = 4;
-    const startY = 98;
+    // Nine rows fit compactly between the subtitle and the hint bar.
+    const rowH = 21;
+    const gap = 3;
+    const startY = 94;
     TV_SETTINGS_ROWS.forEach((row, index) => {
       const y = startY + index * (rowH + gap);
       const active = index === tv.index;
-      fillRound(ctx, x0, y, width, rowH, 7, active && contentFocus ? "rgba(255,130,0,0.2)" : "rgba(14,15,18,0.72)");
-      if (active) strokeRound(ctx, x0 + 0.5, y + 0.5, width - 1, rowH - 1, 7, contentFocus ? ORANGE : "rgba(255,130,0,0.45)", contentFocus ? 1.6 : 1);
-      drawText(ctx, row.label, x0 + 14, y + 20.5, 12.5, active ? TEXT : "rgba(244,242,238,0.8)", {
+      fillRound(ctx, x0, y, width, rowH, 6, active && contentFocus ? "rgba(255,130,0,0.2)" : "rgba(14,15,18,0.72)");
+      if (active) strokeRound(ctx, x0 + 0.5, y + 0.5, width - 1, rowH - 1, 6, contentFocus ? ORANGE : "rgba(255,130,0,0.45)", contentFocus ? 1.6 : 1);
+      drawText(ctx, row.label, x0 + 11, y + 14.5, 11, active ? TEXT : "rgba(244,242,238,0.8)", {
         weight: active ? 700 : 500,
       });
       const value = row.options[tv.settingValues[index] ?? 0] ?? "";
-      drawText(ctx, value, x0 + width - 16, y + 20.5, 11.5, active ? ORANGE : "rgba(244,242,238,0.62)", {
+      drawText(ctx, value, x0 + width - 14, y + 14.5, 10.2, active ? ORANGE : "rgba(244,242,238,0.62)", {
         weight: 600,
         align: "right",
-        maxWidth: 220,
+        maxWidth: 190,
       });
       if (active && contentFocus) {
-        drawText(ctx, "‹", x0 + width - 16 - ctx.measureText(value).width - 16, y + 20.5, 14, ORANGE, {
+        setFont(ctx, 10.2, 600);
+        const valueW = ctx.measureText(value).width;
+        drawText(ctx, "‹", x0 + width - 14 - valueW - 13, y + 14.5, 12, ORANGE, {
           weight: 600,
           align: "center",
         });
-        drawText(ctx, "›", x0 + width - 6, y + 20.5, 14, ORANGE, { weight: 600, align: "center" });
+        drawText(ctx, "›", x0 + width - 5, y + 14.5, 12, ORANGE, { weight: 600, align: "center" });
       }
     });
   } else {
@@ -1761,7 +1764,9 @@ function drawBrowse(ctx: CanvasRenderingContext2D, state: DemoState, now: number
       const cx = x0 + col * (cardW + gapX);
       const cy = startY + row * rowH;
       const active = index === tv.index;
-      drawCard(ctx, item, index, cx, cy, cardW, thumbH, active, contentFocus, section.id === "addons" ? tv.addons[index] !== false : null, t);
+      const saved = item.kind === "video" && item.duration ? tv.progress[`${tv.section}:${index}`] ?? 0 : 0;
+      const progress = item.duration ? clamp(saved / item.duration, 0, 1) : 0;
+      drawCard(ctx, item, index, cx, cy, cardW, thumbH, active, contentFocus, section.id === "addons" ? tv.addons[index] !== false : null, t, progress);
     });
   }
 
@@ -1795,6 +1800,7 @@ function drawCard(
   contentFocus: boolean,
   addonOn: boolean | null,
   t: number,
+  progress = 0,
 ): void {
   // Thumbnail.
   ctx.save();
@@ -1840,12 +1846,17 @@ function drawCard(
     ctx.closePath();
     ctx.fill();
   }
+  // Saved playback progress bar under the thumbnail.
+  if (progress > 0) {
+    fillRound(ctx, x + 1, y + thumbH + 5, w - 2, 3, 1.5, "rgba(255,255,255,0.16)");
+    fillRound(ctx, x + 1, y + thumbH + 5, Math.max(4, (w - 2) * progress), 3, 1.5, ORANGE);
+  }
   // Title and sub.
-  drawText(ctx, item.title, x + 1, y + thumbH + 17, 12, active ? ORANGE : TEXT, {
+  drawText(ctx, item.title, x + 1, y + thumbH + (progress > 0 ? 21 : 17), 12, active ? ORANGE : TEXT, {
     weight: active ? 700 : 600,
     maxWidth: w - 2,
   });
-  drawText(ctx, item.subtitle, x + 1, y + thumbH + 31, 9.5, "rgba(244,242,238,0.55)", {
+  drawText(ctx, item.subtitle, x + 1, y + thumbH + (progress > 0 ? 33 : 31), 9.5, "rgba(244,242,238,0.55)", {
     weight: 500,
     maxWidth: w - 2,
   });
@@ -1868,6 +1879,76 @@ function drawVisualizer(ctx: CanvasRenderingContext2D, t: number): void {
     const bx = x0 + i * barW + 2;
     fillRound(ctx, bx, bottom - h, barW - 4, h, 3, ctx.fillStyle as string);
   }
+}
+
+const SUBTITLE_LINES: Array<{ en: string; de: string }> = [
+  { en: "The signal is clean. Keep the receiver steady.", de: "Das Signal ist sauber. Halte den Empfänger ruhig." },
+  { en: "We have until sunrise to find the source.", de: "Wir haben bis Sonnenaufgang Zeit, die Quelle zu finden." },
+  { en: "Look at the horizon. Something is moving.", de: "Sieh dir den Horizont an. Da bewegt sich etwas." },
+  { en: "All systems nominal. Power is holding.", de: "Alle Systeme nominal. Die Energie hält." },
+  { en: "Stay on channel three. I am coming through.", de: "Bleib auf Kanal drei. Ich komme durch." },
+  { en: "That was the last packet. We are clear.", de: "Das war das letzte Paket. Wir sind frei." },
+];
+
+function subtitleLanguage(tv: DemoState["tv"]): "en" | "de" | null {
+  const value = tv.settingValues[7] ?? 0;
+  if (value === 1) return "en";
+  if (value === 2) return "de";
+  return null;
+}
+
+function drawSubtitleBar(
+  ctx: CanvasRenderingContext2D,
+  tv: DemoState["tv"],
+  sectionIndex: number,
+  itemIndex: number,
+): void {
+  const lang = subtitleLanguage(tv);
+  if (!lang) return;
+  const bucket = Math.floor(Math.max(0, tv.position) / 10);
+  const entry = SUBTITLE_LINES[mod(bucket + itemIndex + sectionIndex * 2, SUBTITLE_LINES.length)];
+  const line = entry[lang];
+  setFont(ctx, 12.5, 600);
+  const textW = Math.min(524, ctx.measureText(line).width);
+  const w = Math.min(568, textW + 48);
+  const h = 25;
+  const x = (TV_W - w) / 2;
+  const y = 291;
+  fillRound(ctx, x, y, w, h, 7, "rgba(6,7,9,0.8)");
+  strokeRound(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 7, "rgba(255,255,255,0.16)", 1);
+  fillRound(ctx, x + 8, y + 7, 23, 11, 3, ORANGE);
+  drawText(ctx, lang === "de" ? "DE" : "EN", x + 19.5, y + 15.5, 6.5, "#111214", { weight: 800, align: "center", spacing: 0.4 });
+  drawText(ctx, line, x + 38, y + 16.8, 12.5, TEXT, { weight: 600, maxWidth: w - 48 });
+}
+
+function pillWidth(ctx: CanvasRenderingContext2D, label: string): number {
+  setFont(ctx, 8.5, 700);
+  return Math.ceil(ctx.measureText(label).width) + 18;
+}
+
+function drawPill(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  x: number,
+  y: number,
+  color: string = "rgba(244,242,238,0.88)",
+): number {
+  const w = pillWidth(ctx, label);
+  fillRound(ctx, x, y, w, 17, 8.5, "rgba(10,11,13,0.7)");
+  strokeRound(ctx, x + 0.5, y + 0.5, w - 1, 16, 8.5, "rgba(255,255,255,0.12)", 1);
+  drawText(ctx, label, x + 9, y + 11.8, 8.5, color, { weight: 700, spacing: 0.5 });
+  return w;
+}
+
+function sleepRemainingLabel(tv: DemoState["tv"], now: number): string | null {
+  if (!(tv.sleepDeadline > 0)) return null;
+  const remaining = Math.max(0, Math.ceil((tv.sleepDeadline - now) / 1000));
+  return `SLEEP ${formatTime(remaining)}`;
+}
+
+function mod(value: number, length: number): number {
+  if (length <= 0) return 0;
+  return ((value % length) + length) % length;
 }
 
 function drawPlayer(ctx: CanvasRenderingContext2D, state: DemoState, now: number): void {
@@ -1895,6 +1976,13 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: DemoState, now: number
     maxWidth: 380,
   });
   drawChips(ctx);
+
+  // Active audio track and sleep-timer badges.
+  const audioLabel = TV_SETTINGS_ROWS[8]?.options[tv.settingValues[8] ?? 0] ?? "English 5.1";
+  const audioText = audioLabel.toUpperCase();
+  drawPill(ctx, audioText, 616 - pillWidth(ctx, audioText), 44);
+  const sleepText = sleepRemainingLabel(tv, now);
+  if (sleepText) drawPill(ctx, sleepText, 616 - pillWidth(ctx, sleepText), 65, ORANGE);
 
   if (!tv.playing) {
     ctx.fillStyle = "rgba(4,5,7,0.42)";
@@ -1924,6 +2012,8 @@ function drawPlayer(ctx: CanvasRenderingContext2D, state: DemoState, now: number
   ]);
   ctx.fillRect(0, 262, TV_W, 98);
   drawText(ctx, item.desc, 24, 287, 10.5, "rgba(244,242,238,0.62)", { weight: 500, maxWidth: 560 });
+
+  if (item.kind === "video") drawSubtitleBar(ctx, tv, tv.section, tv.index);
 
   const duration = Math.max(1, tv.duration);
   const p = clamp(tv.position / duration, 0, 1);
@@ -1984,6 +2074,8 @@ function drawSlideshow(ctx: CanvasRenderingContext2D, state: DemoState, now: num
   drawChips(ctx);
   fillRound(ctx, 22, 20, 70, 20, 10, "rgba(10,11,13,0.66)");
   drawText(ctx, "SLIDESHOW", 57, 33.5, 8.5, "rgba(244,242,238,0.9)", { weight: 700, align: "center", spacing: 1 });
+  const sleepText = sleepRemainingLabel(tv, now);
+  if (sleepText) drawPill(ctx, sleepText, 102, 21.5, ORANGE);
   if (!tv.playing) {
     fillRound(ctx, 562, 20, 56, 20, 10, ORANGE);
     drawText(ctx, "PAUSED", 590, 33.5, 8.5, "#111214", { weight: 800, align: "center", spacing: 0.8 });

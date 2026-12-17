@@ -5,6 +5,7 @@ import {
   clamp,
   fit,
   frameChamfer,
+  g,
   gauge,
   menu,
   rule,
@@ -83,6 +84,28 @@ function patchPower(state: DemoState, patch: Partial<PowerMeterState>): DemoStat
   };
 }
 
+/** Seed the rolling 60 s history the first time the meter opens. */
+function seedPowerHistory(state: DemoState, now: number): DemoState {
+  const pm = state.builtin.powerMeter;
+  if (pm.history.length > 0) return state;
+  const history: number[] = [];
+  for (let i = 59; i >= 0; i -= 1) history.push(readPower(state, now - i * 1000).total);
+  return patchPower(state, { history, peak: Math.max(...history), lastSampleAt: now });
+}
+
+/** Record one real sample per second while the Power Meter screen is open. */
+function tickPower(state: DemoState, now: number): DemoState | null {
+  const pm = state.builtin.powerMeter;
+  if (now - pm.lastSampleAt < 1000) return null;
+  const reading = readPower(state, now);
+  const history = [...pm.history, reading.total].slice(-60);
+  return patchPower(state, {
+    history,
+    peak: Math.max(pm.peak, reading.total),
+    lastSampleAt: now,
+  });
+}
+
 function cycleScenario(state: DemoState, dir: -1 | 1, now: number): DemoState {
   const pm = state.builtin.powerMeter;
   const scenario = (pm.scenario + dir + SCENARIOS.length) % SCENARIOS.length;
@@ -107,7 +130,7 @@ function toggleCharger(state: DemoState, now: number): DemoState {
 
 function cyclePowerPage(state: DemoState, dir: 1 | -1, now: number): DemoState {
   void now;
-  const page = (state.builtin.powerMeter.page + dir + 3) % 3;
+  const page = (state.builtin.powerMeter.page + dir + 4) % 4;
   return patchPower(state, { page, cursor: 0 });
 }
 
@@ -136,7 +159,7 @@ function chipRow(
 function drawPowerOverview(ctx: CanvasRenderingContext2D, state: DemoState, now: number): void {
   const pm = state.builtin.powerMeter;
   const r = readPower(state, now);
-  pageHeader(ctx, "< Power > Power Meter", pm.page, 3);
+  pageHeader(ctx, "< Power > Power Meter", pm.page, 4);
 
   text(ctx, "SYSTEM DRAW", 8, 42, "title", C.mid);
   text(ctx, r.scenario.name.toUpperCase(), 248, 42, "row", C.ink, "right");
@@ -166,7 +189,7 @@ function drawPowerOverview(ctx: CanvasRenderingContext2D, state: DemoState, now:
 function drawPowerRails(ctx: CanvasRenderingContext2D, state: DemoState, now: number): void {
   const pm = state.builtin.powerMeter;
   const r = readPower(state, now);
-  pageHeader(ctx, "< Power > Rails", pm.page, 3);
+  pageHeader(ctx, "< Power > Rails", pm.page, 4);
 
   const rails = [
     { label: "CPU cluster", watts: r.total * 0.34, max: Math.max(r.total, r.input, 1) },
@@ -216,7 +239,7 @@ function drawPowerRails(ctx: CanvasRenderingContext2D, state: DemoState, now: nu
 function drawPowerChips(ctx: CanvasRenderingContext2D, state: DemoState, now: number): void {
   const pm = state.builtin.powerMeter;
   const r = readPower(state, now);
-  pageHeader(ctx, "< Power > Chips", pm.page, 3);
+  pageHeader(ctx, "< Power > Chips", pm.page, 4);
 
   chipRow(ctx, 43, "Charger BQ25792", pm.charger ? "PD 30W in" : "no input");
   rule(ctx, 8, 248, 48, C.rule);
@@ -238,11 +261,63 @@ function drawPowerChips(ctx: CanvasRenderingContext2D, state: DemoState, now: nu
   );
 }
 
+function drawPowerGraph(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  samples: number[],
+): void {
+  for (let i = 0; i <= 2; i += 1) rule(ctx, x, x + w, y + Math.round((h * i) / 2), C.rule);
+  if (samples.length === 0) return;
+  const min = Math.min(...samples);
+  const max = Math.max(...samples);
+  const span = Math.max(0.08, max - min);
+  const low = min - span * 0.15;
+  const range = span * 1.3;
+  ctx.beginPath();
+  samples.forEach((value, index) => {
+    const u = samples.length === 1 ? 1 : index / (samples.length - 1);
+    const norm = clamp((value - low) / range, 0, 1);
+    const px = x + Math.round(u * w);
+    const py = y + h - Math.round(norm * h);
+    if (index === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.strokeStyle = g(C.black);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawPowerHistory(ctx: CanvasRenderingContext2D, state: DemoState, now: number): void {
+  const pm = state.builtin.powerMeter;
+  const r = readPower(state, now);
+  pageHeader(ctx, "< Power > History", pm.page, 4);
+
+  const samples = pm.history.length > 0 ? pm.history : [r.total];
+  const avg = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+  const peak = Math.max(pm.peak, ...samples);
+
+  text(ctx, "60 s DRAW", 8, 43, "title", C.mid);
+  text(ctx, `${r.total.toFixed(2)} W`, 248, 44, "active", C.ink, "right");
+  drawPowerGraph(ctx, 8, 51, 240, 32, samples);
+
+  text(ctx, "Average 60 s", 8, 99, "row", C.mid);
+  text(ctx, `${avg.toFixed(2)} W`, 248, 99, "title", C.ink, "right");
+  rule(ctx, 8, 248, 104, C.rule);
+  text(ctx, "Peak hold", 8, 115, "row", C.mid);
+  text(ctx, `${peak.toFixed(2)} W`, 248, 115, "title", C.ink, "right");
+  rule(ctx, 8, 248, 119, C.rule);
+  text(ctx, fit(ctx, `${r.scenario.name} · ${samples.length} samples · rolling 60 s`, "title", 240), 8, 127, "title", C.dim);
+}
+
 function drawPowerMeter(ctx: CanvasRenderingContext2D, state: DemoState, now: number): void {
   const page = state.builtin.powerMeter.page;
   if (page === 0) drawPowerOverview(ctx, state, now);
   else if (page === 1) drawPowerRails(ctx, state, now);
-  else drawPowerChips(ctx, state, now);
+  else if (page === 2) drawPowerChips(ctx, state, now);
+  else drawPowerHistory(ctx, state, now);
 }
 
 // ---------------------------------------------------------------------------
@@ -284,18 +359,21 @@ function patchRouter(state: DemoState, patch: Partial<RouterHudState>): DemoStat
 function routerRowCount(page: number): number {
   if (page === 0) return 6;
   if (page === 1) return CLIENTS.length;
+  if (page === 2) return 4;
   if (page === 3) return 6;
-  return 4;
+  return CLIENTS.length;
 }
 
 function clientModal(state: DemoState, index: number, now: number): DemoState {
-  const c = CLIENTS[clamp(index, 0, CLIENTS.length - 1)];
-  const drift = 1 + 0.06 * Math.sin(now / 1100 + index);
+  const i = clamp(index, 0, CLIENTS.length - 1);
+  const c = CLIENTS[i];
+  const drift = 1 + 0.06 * Math.sin(now / 1100 + i);
+  const lease = state.builtin.router.leases[i] ? "static" : c.leaseTime;
   return labModal(state, c.name, [
     `IP: ${c.ip}`,
     `MAC: ${c.mac}`,
     `Link: ${c.link}`,
-    `Signal: ${c.signal}% · ${c.leaseTime}`,
+    `Signal: ${c.signal}% · ${lease}`,
     `RX ${(c.rxMb * drift).toFixed(1)} MB · TX ${(c.txMb * drift).toFixed(1)} MB`,
     `VLAN: ${c.vlan}`,
   ]);
@@ -316,22 +394,22 @@ function toggleRouterFailover(state: DemoState, now: number): DemoState {
 }
 
 function toggleRouterVpn(state: DemoState, now: number): DemoState {
-  const vpn = !state.builtin.router.vpn;
+  const vpnOn = !state.system.vpnOn;
   return labToast(
-    patchRouter(state, { vpn }),
-    vpn ? "WireGuard on · leak-proof" : "VPN off · direct route",
+    { ...state, system: { ...state.system, vpnOn } },
+    vpnOn ? "VPN on · WireGuard 10.7.0.2" : "VPN off · direct route",
     now,
-    1100,
+    1150,
   );
 }
 
 function toggleRouterFirewall(state: DemoState, now: number): DemoState {
-  const firewall = !state.builtin.router.firewall;
+  const firewallOn = !state.system.firewallOn;
   return labToast(
-    patchRouter(state, { firewall }),
-    firewall ? "Firewall on · default drop" : "Firewall off · rules bypassed",
+    { ...state, system: { ...state.system, firewallOn } },
+    firewallOn ? "Firewall on · default drop" : "Firewall off · rules bypassed",
     now,
-    1100,
+    1150,
   );
 }
 
@@ -348,12 +426,46 @@ function toggleRouterMode(state: DemoState, now: number): DemoState {
   );
 }
 
+const QOS_LABELS = ["Low", "Normal", "High"];
+
+function cycleRouterQos(state: DemoState, now: number): DemoState {
+  const r = state.builtin.router;
+  const index = clamp(r.cursor, 0, CLIENTS.length - 1);
+  const client = CLIENTS[index];
+  const qos = CLIENTS.map((_, i) => clamp(r.qos[i] ?? 1, 0, 2));
+  const priority = (qos[index] + 1) % 3;
+  qos[index] = priority;
+  return labToast(
+    patchRouter(state, { qos }),
+    `QoS: ${client.name} ${QOS_LABELS[priority]}`,
+    now,
+    1100,
+  );
+}
+
+function toggleRouterLease(state: DemoState, now: number): DemoState {
+  const r = state.builtin.router;
+  const index = clamp(r.cursor, 0, CLIENTS.length - 1);
+  const client = CLIENTS[index];
+  const leases = CLIENTS.map((_, i) => (r.leases[i] ? 1 : 0));
+  const reserved = leases[index] ? 0 : 1;
+  leases[index] = reserved;
+  return labToast(
+    patchRouter(state, { leases }),
+    `${client.name}: ${reserved ? "static lease reserved" : "dynamic lease"}`,
+    now,
+    1100,
+  );
+}
+
 function routerContextToggle(state: DemoState, now: number): DemoState | null {
   const r = state.builtin.router;
   if (r.page === 0) return toggleRouterFailover(state, now);
   if (r.page === 1) return openClientModal(state, now);
   if (r.page === 2) return toggleRouterVpn(state, now);
-  return toggleRouterFirewall(state, now);
+  if (r.page === 3) return toggleRouterFirewall(state, now);
+  if (r.page === 4) return cycleRouterQos(state, now);
+  return toggleRouterLease(state, now);
 }
 
 function routerPrimary(state: DemoState, now: number): DemoState {
@@ -386,18 +498,20 @@ function routerPrimary(state: DemoState, now: number): DemoState {
   }
   if (r.page === 1) return openClientModal(state, now);
   if (r.page === 2) return toggleRouterVpn(state, now);
+  if (r.page === 4) return cycleRouterQos(state, now);
+  if (r.page === 5) return toggleRouterLease(state, now);
   if (r.cursor === 0) return toggleRouterFirewall(state, now);
   return labToast(state, "Rule derived from firewall policy", now, 1000);
 }
 
 function cycleRouterPage(state: DemoState, dir: 1 | -1): DemoState {
-  const page = (state.builtin.router.page + dir + 4) % 4;
+  const page = (state.builtin.router.page + dir + 6) % 6;
   return patchRouter(state, { page, cursor: 0 });
 }
 
 function drawRouterOverview(ctx: CanvasRenderingContext2D, state: DemoState): void {
   const r = state.builtin.router;
-  pageHeader(ctx, "Router / Overview", r.page, 4);
+  pageHeader(ctx, "Router / Overview", r.page, 6);
   const rows = [
     { label: "WAN1 ETH0", status: "1G up" },
     { label: "WAN2 5G", status: state.system.dataOn ? "n78 up" : "down" },
@@ -411,7 +525,7 @@ function drawRouterOverview(ctx: CanvasRenderingContext2D, state: DemoState): vo
 
 function drawRouterClients(ctx: CanvasRenderingContext2D, state: DemoState, now: number): void {
   const r = state.builtin.router;
-  pageHeader(ctx, "Router / Clients", r.page, 4);
+  pageHeader(ctx, "Router / Clients", r.page, 6);
   const drift = (index: number) => 1 + 0.06 * Math.sin(now / 1100 + index);
   const rows = CLIENTS.map((c, index) => ({
     label: c.name,
@@ -422,7 +536,8 @@ function drawRouterClients(ctx: CanvasRenderingContext2D, state: DemoState, now:
 
 function drawRouterVpn(ctx: CanvasRenderingContext2D, state: DemoState): void {
   const r = state.builtin.router;
-  pageHeader(ctx, "Router / VPN", r.page, 4);
+  const vpnOn = state.system.vpnOn;
+  pageHeader(ctx, "Router / VPN", r.page, 6);
 
   frameChamfer(
     ctx,
@@ -432,18 +547,18 @@ function drawRouterVpn(ctx: CanvasRenderingContext2D, state: DemoState): void {
     27,
     { tl: 4, tr: 4, br: 4, bl: 4 },
     1,
-    r.vpn ? C.black : C.white,
+    vpnOn ? C.black : C.white,
     C.black,
   );
-  text(ctx, "WIREGUARD / LEAK-PROOF", 10, 43, "title", r.vpn ? C.white : C.ink);
-  text(ctx, r.vpn ? "ACTIVE" : "OFF", 246, 43, "active", r.vpn ? C.white : C.ink, "right");
+  text(ctx, "WIREGUARD / LEAK-PROOF", 10, 43, "title", vpnOn ? C.white : C.ink);
+  text(ctx, vpnOn ? "ACTIVE" : "OFF", 246, 43, "active", vpnOn ? C.white : C.ink, "right");
   text(
     ctx,
-    r.vpn ? "10.7.0.2/32 · handshake 12 s" : "No tunnel · direct route",
+    vpnOn ? "10.7.0.2/32 · handshake 12 s" : "No tunnel · direct route",
     10,
     54,
     "row",
-    r.vpn ? C.white : C.dim,
+    vpnOn ? C.white : C.dim,
   );
 
   rule(ctx, 8, 248, 61, C.rule);
@@ -451,15 +566,15 @@ function drawRouterVpn(ctx: CanvasRenderingContext2D, state: DemoState): void {
   rule(ctx, 8, 248, 77, C.rule);
   chipRow(ctx, 88, "Endpoint", "vpn.labnet.example");
   rule(ctx, 8, 248, 93, C.rule);
-  chipRow(ctx, 104, "DNS / IPv6", r.vpn ? "10.7.0.1 · v6 blocked" : "ISP DNS · v6 leaked", r.vpn ? C.ink : C.dim);
+  chipRow(ctx, 104, "DNS / IPv6", vpnOn ? "10.7.0.1 · v6 blocked" : "ISP DNS · v6 leaked", vpnOn ? C.ink : C.dim);
   rule(ctx, 8, 248, 109, C.rule);
-  chipRow(ctx, 120, "Kill switch", r.vpn ? "On · 0.0.0.0/0" : "Standby");
+  chipRow(ctx, 120, "Kill switch", vpnOn ? "On · 0.0.0.0/0" : "Standby");
 }
 
 function drawRouterFirewall(ctx: CanvasRenderingContext2D, state: DemoState): void {
   const r = state.builtin.router;
-  pageHeader(ctx, "Router / Firewall", r.page, 4);
-  const on = r.firewall;
+  pageHeader(ctx, "Router / Firewall", r.page, 6);
+  const on = state.system.firewallOn;
   const rows = [
     { label: "Firewall", status: on ? "On" : "Off" },
     { label: "LAN -> WAN", status: on ? "Allow" : "Pass" },
@@ -471,12 +586,40 @@ function drawRouterFirewall(ctx: CanvasRenderingContext2D, state: DemoState): vo
   menu(ctx, rows, r.cursor, { top: 30, rowHeight: 19 });
 }
 
+function drawRouterQos(ctx: CanvasRenderingContext2D, state: DemoState, now: number): void {
+  const r = state.builtin.router;
+  pageHeader(ctx, "Router / QoS", r.page, 6);
+  const drift = (index: number) => 1 + 0.06 * Math.sin(now / 1100 + index);
+  const rows = CLIENTS.map((c, index) => {
+    const priority = clamp(r.qos[index] ?? 1, 0, 2);
+    return {
+      label: c.name,
+      status: `${QOS_LABELS[priority]} ${(c.rxMb * drift(index)).toFixed(0)}M`,
+    };
+  });
+  menu(ctx, rows, r.cursor, { top: 30, rowHeight: 16 });
+  text(ctx, fit(ctx, "Limit 200M down / 20M up · RUN = priority", "title", 240), 8, 127, "title", C.mid);
+}
+
+function drawRouterLeases(ctx: CanvasRenderingContext2D, state: DemoState): void {
+  const r = state.builtin.router;
+  pageHeader(ctx, "Router / Leases", r.page, 6);
+  const rows = CLIENTS.map((c, index) => ({
+    label: `${c.name} ${c.ip}`,
+    status: r.leases[index] ? "Static" : "Dynamic",
+  }));
+  menu(ctx, rows, r.cursor, { top: 30, rowHeight: 17 });
+  text(ctx, fit(ctx, "Pool .100-.199 6/100 · GW .1 · DNS .1 · 24h", "title", 240), 8, 127, "title", C.mid);
+}
+
 function drawRouter(ctx: CanvasRenderingContext2D, state: DemoState, now: number): void {
   const page = state.builtin.router.page;
   if (page === 0) drawRouterOverview(ctx, state);
   else if (page === 1) drawRouterClients(ctx, state, now);
   else if (page === 2) drawRouterVpn(ctx, state);
-  else drawRouterFirewall(ctx, state);
+  else if (page === 3) drawRouterFirewall(ctx, state);
+  else if (page === 4) drawRouterQos(ctx, state, now);
+  else drawRouterLeases(ctx, state);
 }
 
 // ---------------------------------------------------------------------------
@@ -490,13 +633,23 @@ export const builtinModule: BuiltinModule = {
     if (screen === "power-meter") return ["Back", "Page", "Power", "Load", "Plug"];
     const r = state.builtin.router;
     const context =
-      r.page === 0 ? "Fail" : r.page === 1 ? "Info" : r.page === 2 ? "VPN" : "FW";
+      r.page === 0
+        ? "Fail"
+        : r.page === 1
+          ? "Info"
+          : r.page === 2
+            ? "VPN"
+            : r.page === 3
+              ? "FW"
+              : r.page === 4
+                ? "Prio"
+                : "Lease";
     return ["Back", "Page", "Power", context, "Run"];
   },
 
-  onOpen: (state, screen) => {
+  onOpen: (state, screen, now) => {
     if (screen === "power-meter") {
-      return patchPower(state, { page: 0, cursor: 0 });
+      return seedPowerHistory(patchPower(state, { page: 0, cursor: 0 }), now);
     }
     return patchRouter(state, { page: 0, cursor: 0 });
   },
@@ -546,7 +699,7 @@ export const builtinModule: BuiltinModule = {
     return null;
   },
 
-  onTick: () => null,
+  onTick: (state, screen, now) => (screen === "power-meter" ? tickPower(state, now) : null),
 
   draw: (ctx, state, screen, now) => {
     if (screen === "power-meter") drawPowerMeter(ctx, state, now);

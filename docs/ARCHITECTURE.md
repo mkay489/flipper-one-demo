@@ -33,10 +33,18 @@ App.tsx
   LabAppState>` and `custom: Record<string, CustomState>` for apps loaded from
   `/apps`), `builtin` (Power Meter / Router dashboard), `openApps`,
   `removedApps`, `switcher`
-- TV: `tv` (`section`, `index`, `mode`, `volume`, playback timers, settings)
-- system: `settings` (backlight, sound, haptics, autolock, clock) and `system`
-  (Wi-Fi, IPv6, NAT/bridge, mobile data, antenna)
-- transient UI: `modal`, `toast`, `pressedKey`, `pressedUntil`, `ptt`
+- TV: `tv` (`section`, `index`, `mode`, `volume`, playback timers, settings,
+  `progress` per video and `sleepDeadline`)
+- system: `settings` (backlight, sound, haptics, autolock, clock, `dnd`,
+  `batterySaver`, `saverPrevBacklight`) and `system` (Wi-Fi, IPv6, NAT/bridge,
+  mobile data, antenna, `hotspotOn`, `vpnOn`, `firewallOn`). `vpnOn` and
+  `firewallOn` are the single source for Quick Settings, Routing and the Router
+  dashboard.
+- built-in screens: `builtin.powerMeter` keeps the rolling `history` samples,
+  monotonic `peak` and `lastSampleAt`; `builtin.router` keeps failover, QoS and
+  lease reservations.
+- transient UI: `modal`, `toast`, `notifications` (last 8, wall-clock `at`),
+  `appFilter`, `pressedKey`, `pressedUntil`, `ptt`
 
 ### Reducer (`src/flipper/engine.ts`)
 
@@ -53,6 +61,10 @@ App.tsx
 Screen-specific handlers are split into `handleSoft`, `primaryAction`,
 `adjustLeftRight`, `moveVertical`, `handleBack`, and the tick block. They are
 verbose but deterministic and easy to test by calling the reducer directly.
+All toasts go through `withToast` in `src/flipper/toast.ts`, which records the
+notification history and suppresses the transient toast while DND is on. The
+engine, boot tools, lab apps, built-in screens, TV and custom-app runtime all
+use this one emitter.
 
 ### Panel rendering (`src/flipper/draw.ts`)
 
@@ -88,20 +100,28 @@ labels; pressing adds feedback.
 ### External surfaces
 
 - **TV** (`ExternalStage.tsx`, `tv.ts`, `tvDraw.ts`): a 640×360 canvas with a
-  Kodi-style library, 12 procedural scenes, player, slideshow, visualizer and
-  settings. The on-page remote always works; physical keys control the TV when
-  the Media Box app is active. Volume is handled by `TvAction` `volup`/`voldown`.
+  Kodi-style library, 12 procedural scenes, player, slideshow, visualizer and a
+  compact 9-row settings grid. Sleep timer, subtitles, audio-track selection
+  and per-video resume progress are stored in `TvState` (`sleepDeadline`,
+  `progress`, `settingValues`). The on-page remote always works; physical keys
+  control the TV when the Media Box app is active. Volume is handled by
+  `TvAction` `volup`/`voldown`.
 - **Desktop** (`DesktopStage.tsx`, styles in `external.css` and
   `desktop-extra.css`): a 480×300 logical desktop scaled to fit its monitor or
   the full viewport. The terminal and system monitor open at boot; windows are
-  DOM nodes with drag, focus, minimize, maximize and close. Dock apps: Files,
-  Terminal, Browser, System Monitor, Notes, Settings, Software manager and MPV
-  player. The fullscreen button, the top-bar button or **F** toggles native
-  fullscreen with a CSS-overlay fallback; **Esc** exits. The browser has extra
-  router/5G/SDR/docs pages and the terminal supports `handheld-os`, `profiles`,
-  `btrfs-show-space`, `apps`, `5g`, `sdr`, `power`, `usb`, `neofetch` and
-  `open`. The desktop tree stays mounted while hidden during the Media Box
-  detour so window state survives.
+  DOM nodes with drag, focus, minimize, maximize, close and Alt+Arrow snapping.
+  Dock apps: Files, Terminal, Browser, System Monitor, Notes, Settings,
+  Software manager and MPV player. Top-bar controls open the calendar/Night
+  Light popover, notification center, window overview and shortcut help;
+  Ctrl+Space or the dock launcher opens app search. The fullscreen button, the
+  top-bar button or **F** toggles native fullscreen with a CSS-overlay
+  fallback; **Esc** exits. The browser has extra router/5G/SDR/docs pages and
+  the terminal supports `handheld-os`, `profiles`, `btrfs-show-space`, `apps`,
+  `5g`, `sdr`, `power`, `usb`, `neofetch`, `date`, `uptime`, `whoami`, `pwd`,
+  `ls`, `cat`, `free -h`, `df -h`, `ip a`, `history`, `theme` and `open`.
+  Software has live search and category filters; MPV has speed, loop and seek
+  controls; Notes has live counts and `.txt` export. The desktop tree stays
+  mounted while hidden during the Media Box detour so window state survives.
 - **External visibility** (`engine.ts`): `showTv(state)` is true for the Media
   profile or the Media Box app; `showDesktop(state)` is true for the Desktop
   profile. `Demo.tsx` switches the stage to a two-column split when either is
@@ -146,15 +166,18 @@ folder per app with an `app.ts` file. No core list needs editing.
   on boot and reset when the app is killed in the app switcher). It validates
   definitions, invokes `onOpen`, `onKey`, `onBack` and `onTick` with a small
   context (`state`, `now`, `toast`, `modal`), shallow-merges returned state
-  patches, and draws through a try/catch bridge. Handler errors become a toast
-  or error state; draw errors show an error panel. The demo keeps running.
+  patches, and draws through a try/catch bridge. Toast effects and handler
+  errors go through the shared `withToast` emitter, so DND and notification
+  history apply to custom apps too; draw errors show an error panel. The demo
+  keeps running.
 - `engine.ts` dispatches keys and ticks for custom apps through this runtime:
   D-pad, OK, VIEW, EDIT and RUN go to `onKey`; BACK/Backspace/ESC call
   `onBack` first and leave the app when it returns nothing; POWER, the app
   switcher and power hold stay system-level. `draw.ts` calls the runtime's
   draw bridge for the panel frame.
-- `apps/README.md` is the authoring guide. `apps/example-counter` is a loaded
-  example; `apps/_template` is a copyable starter.
+- `apps/README.md` is the authoring guide. The repository ships 50 new panel
+  apps plus `apps/example-counter` (51 loaded apps, 86 apps total with the 35
+  built-ins); `apps/_template` is a copyable starter.
 
 ### Adding an app
 

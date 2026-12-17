@@ -77,6 +77,7 @@ export type TvAction =
 
 export type Screen =
   | { name: "home" }
+  | { name: "quick-settings" }
   | { name: "apps" }
   | { name: "app"; app: AppId }
   | { name: "network" }
@@ -114,6 +115,10 @@ export interface TvState {
   lastTickAt: number;
   addons: boolean[];
   settingValues: number[];
+  /** Saved playback position in seconds, keyed by `section:index`. */
+  progress: Record<string, number>;
+  /** Timestamp when the sleep timer stops playback; 0 means off. */
+  sleepDeadline: number;
 }
 
 /**
@@ -214,6 +219,10 @@ export interface Settings {
   haptics: boolean;
   autolock: number;
   clock24: boolean;
+  dnd: boolean;
+  batterySaver: boolean;
+  /** Backlight level to restore when Battery Saver is switched off. */
+  saverPrevBacklight: number;
 }
 
 export interface SystemState {
@@ -223,6 +232,9 @@ export interface SystemState {
   mode: "NAT" | "BRIDGE";
   dataOn: boolean;
   antenna: number;
+  hotspotOn: boolean;
+  vpnOn: boolean;
+  firewallOn: boolean;
 }
 
 export interface ProfileEntry {
@@ -255,14 +267,22 @@ export interface PowerMeterState {
   scenario: number;
   charger: boolean;
   cursor: number;
+  /** Rolling draw samples in watts, newest last (max 60). */
+  history: number[];
+  /** Monotonic peak draw since the meter was opened/reset. */
+  peak: number;
+  /** Monotonic timestamp of the last recorded sample. */
+  lastSampleAt: number;
 }
 
 export interface RouterHudState {
   page: number;
   cursor: number;
-  vpn: boolean;
   failover: boolean;
-  firewall: boolean;
+  /** Per-client QoS priority (0 low, 1 normal, 2 high). */
+  qos: number[];
+  /** Per-client static lease reservation flag. */
+  leases: number[];
 }
 
 export interface BuiltinStates {
@@ -285,6 +305,11 @@ export interface BootState {
   modeStartedAt: number;
   modeOption: number;
   modeLines: string[];
+}
+
+export interface NotificationEntry {
+  text: string;
+  at: number;
 }
 
 export interface DemoState {
@@ -314,6 +339,10 @@ export interface DemoState {
   settings: Settings;
   system: SystemState;
   toast: { text: string; until: number } | null;
+  /** Recent toast messages, newest last (max 8). */
+  notifications: NotificationEntry[];
+  /** Selected category index on the Apps screen. */
+  appFilter: number;
   pressedKey: Key | null;
   pressedUntil: number;
   ptt: boolean;

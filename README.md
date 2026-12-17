@@ -44,9 +44,10 @@ mock data drawn on a canvas.
 - **Original Flipper One look** — the page shows the official front render from
   the MIT-licensed `flipctl-slint` repository, with 14 live hotspots (five soft
   keys, D-pad, touchpad, app switcher, Back and PTT).
-- **35 built-in interactive apps** — all 29 apps from the published
-  community app catalog, plus Wi-Fi Cam Detector, WLAN Security, Network
-  Scanner, TV Media Box, 5G Modem and the Expansion Bay.
+- **86 interactive apps** — 35 built-in apps (all 29 apps from the published
+  community app catalog plus Wi-Fi Cam Detector, WLAN Security, Network
+  Scanner, TV Media Box, 5G Modem and the Expansion Bay) and 51 apps in
+  [`apps/`](apps/README.md) (50 new panel apps plus the Counter example).
 - **Your own apps in `/apps`** — drop a folder with an `app.ts` file into
   [`apps/`](apps/README.md) and it appears in the Apps list of the demo. No
   registration step; the build finds it automatically.
@@ -57,17 +58,22 @@ mock data drawn on a canvas.
   restore snapshots, run the simulated recovery and installer flows, and switch
   to MCU power-bank mode.
 - **Power Meter and Router dashboard** — a dedicated whole-system wattmeter
-  with three pages, five scenarios, charger and USB-PD readouts; a four-page
-  router dashboard with multi-WAN, failover, clients, VPN and firewall views.
+  with four pages (including live history and peak hold), five scenarios,
+  charger and USB-PD readouts; a six-page router dashboard with multi-WAN,
+  failover, clients, VPN, firewall, QoS priorities and DHCP leases.
 - **TV Media Box over HDMI/CEC** — a simulated TV appears next to the handheld
-  with a Kodi-style library, player, slideshow, visualizer and an on-page remote.
+  with a Kodi-style library, player, slideshow, visualizer, settings, sleep
+  timer, subtitles, audio-track selection, per-title resume progress and an
+  on-page remote.
 - **Desktop Mode over USB-C DisplayPort** — a dark/orange desktop with the
   official Flipper splash logo bottom right, orange wallpaper geometry,
   full-width dock, pre-opened log terminal and teal system monitor, plus file
-  manager, browser, notes, settings, software/app manager, MPV media player
-  and expanded browser pages. Press **F** or the
-  fullscreen button to use the desktop fullscreen (Esc exits). Window state
-  survives a detour through the Media Box app.
+  manager, browser, notes with `.txt` export, settings, software/app manager
+  with live search and category filters, MPV media player with speed, loop and
+  seek controls, window snapping (Alt+Arrows), app search (Ctrl+Space),
+  calendar popover, notification center, window overview and shortcut help
+  (`?`). Press **F** or the fullscreen button to use the desktop fullscreen
+  (Esc exits). Window state survives a detour through the Media Box app.
 - **SDR and FPV** — 48-channel 5.8 GHz analog FPV receiver with scan, tuning,
   gain, fit, stream and auto-tune; plus a wideband Radio Detector.
 - **Wi-Fi and network lab** — Wi-Fi Scanner, Wi-Fi Cam Detector, WLAN Security
@@ -80,19 +86,97 @@ mock data drawn on a canvas.
 - **Accessible controls** — mouse, touch, touchpad swipes and a full keyboard
   map. Screen-reader labels and reduced-motion support are included.
 
+## New in this release: 25 features and 50 apps
+
+### 25 new features
+
+**Desktop Mode (10)**
+
+1. **Window snapping** — Alt+Left/Right snap the active window to a half,
+   Alt+Up toggles maximize, Alt+Down restores.
+2. **Desktop search launcher** — Ctrl+Space or the dock Flipper launcher opens
+   a searchable app launcher (arrows select, Enter opens, Esc closes).
+3. **Clock and calendar popover** — full date, ISO week, uptime and a Night
+   Light quick toggle.
+4. **Notification center** — unread badge, timestamped history of desktop
+   actions and Clear all.
+5. **Window overview** — Focus/Open, Minimize and Close for every window plus
+   a Show desktop toggle.
+6. **Expanded terminal commands** — `date`, `uptime`, `whoami`, `pwd`, `ls`,
+   `cat`, `free -h`, `df -h`, `ip a`, `history`, `theme` and `open <app>`.
+7. **Software manager search and category filters** — live search, category
+   chips with counts and an empty state across all 86 apps.
+8. **MPV controls** — playback speed (0.5x/1x/1.5x/2x), loop toggle and a
+   clickable seek bar.
+9. **Notes enhancements** — live word/character/line counts and `.txt` export.
+10. **Keyboard shortcuts help** — `?` or the top-bar button opens the shortcut
+    list.
+
+**Handheld OpenUI (8)**
+
+11. **Quick Settings screen** — new Home row with 13 controls (Wi-Fi, mobile
+    data, IPv6, NAT, hotspot, VPN, firewall, DND, battery saver, sound,
+    haptics, backlight and notifications).
+12. **Do Not Disturb** — hides transient toasts from engine, built-in and
+    custom apps, keeps notification history and shows a DND status badge.
+13. **Battery Saver** — caps backlight at 30%, restores the previous level
+    when turned off and shows a SAVER status badge.
+14. **Hotspot toggle** — Quick Settings and Routing row with simulated AP name
+    and client count.
+15. **VPN toggle** — Quick Settings and Routing row for the simulated WireGuard
+    tunnel.
+16. **Firewall toggle** — Quick Settings and Routing row for the simulated
+    default-drop policy.
+17. **Apps category filter** — VIEW cycles All, Network, Media, System, Tools,
+    Games and Custom Apps (all 51 `/apps` apps); the breadcrumb shows the active
+    filter.
+18. **Notification history** — Quick Settings → Notifications lists recent
+    toasts with timestamps, even when DND hid them.
+
+**TV Media Box (4)**
+
+19. **Sleep timer** — Off/1/5/15/30 min with countdown badge and automatic stop.
+20. **Subtitles** — Off/English/German with timed mock captions in the player.
+21. **Audio track selector** — English 5.1, English Stereo or German 5.1 with a
+    player badge.
+22. **Resume progress** — per-video saved position, progress bars on cards and
+    a resume toast when reopening.
+
+**Router and Power Meter (3)**
+
+23. **QoS page** — per-client priority (High/Normal/Low) with simulated limit
+    summary.
+24. **DHCP leases page** — lease list with Static/Dynamic reservation toggle.
+25. **Power Meter History & Peak page** — live rolling graph from recorded
+    samples, 60 s average and peak hold.
+
+### 50 new apps
+
+All 50 are normal simulation-only apps under [`apps/`](apps/README.md), built
+with the custom-app SDK and the existing built-in icons.
+
+| Category | Apps |
+| --- | --- |
+| Productivity & time (12) | Pomodoro Timer, Unit Converter, Tip Calculator, Stopwatch, Countdown Timer, World Clock, Habit Tracker, Water Tracker, Grocery List, Budget Planner, Packing List, Expense Log |
+| Utilities & reference (13) | Random Picker, Dice Roller, Coin Flipper, Password Forge, QR Sketch, Palette Lab, Binary Clock, Hex Viewer, Resistor Code, Subnet Calculator, Logic Gates, Periodic Table, Planet Guide |
+| Science, outdoors & health (9) | Star Map, Moon Phase, Tide Table, Weather Station, Compass Rose, Pedometer, Pulse Coach, Sleep Log, Caffeine Log |
+| Kitchen, home & hobbies (8) | Recipe Cards, Brew Timer, Tea Steep, Plant Care, Aquarium Monitor, Guitar Tuner, Chord Library, Drum Sequencer |
+| Creative & games (8) | Metronome, Morse Trainer, Pixel Paint, ASCII Banner, Memory Grid, Tic-Tac-Toe, Lights Out, Pixel Snake |
+
 ## Feature coverage
 
 The full capability matrix — hardware specs, stock profiles, all 29 catalog
-apps plus 6 built-in/expansion apps, modules, and which items are interactive
-simulations vs. informational — lives in
-[docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
+apps plus 6 built-in/expansion apps, the 50 shipped `/apps` apps, the 25 new
+features, modules, and which items are interactive simulations vs.
+informational — lives in [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).
 
-### Built-in apps (35) plus custom apps
+### Built-in apps (35) plus 51 `/apps` apps
 
-These 35 built-in apps ship with the project. Every folder you add under
-[`apps/`](apps/README.md) becomes an extra app in the demo. A ready example
-(`apps/example-counter`) is included; the `apps/_template` folder is a copyable
-starter that is not loaded.
+These 35 built-in apps ship with the project. In addition, 51 apps live under
+[`apps/`](apps/README.md): the 50 new panel apps listed above plus the
+`example-counter` example, for **86 working apps** in total. Every folder you
+add under `apps/` becomes an extra app in the demo. The `apps/_template`
+folder is a copyable starter that is not loaded.
 
 | Category | Apps |
 | --- | --- |
@@ -135,6 +219,17 @@ starter that is not loaded.
 On the device itself, hover or tap the highlighted hotspots. The touchpad
 supports swipes and taps. Every screen shows its five soft-key labels below
 the panel.
+
+### Desktop Mode shortcuts
+
+| Input | Action |
+| --- | --- |
+| F | Toggle desktop fullscreen |
+| Esc | Exit fullscreen or close the open panel |
+| Ctrl+Space | Open desktop app search |
+| Alt+Left / Alt+Right | Snap the active window to the left/right half |
+| Alt+Up / Alt+Down | Maximize / restore the active window |
+| ? | Open the keyboard shortcuts help |
 
 ## Quick start
 
@@ -204,9 +299,10 @@ paint kit, icon rules and troubleshooting guide are in
 ## Architecture
 
 ```
-apps/                      your own apps: one folder per app with app.ts
+apps/                      51 shipped apps + starter: one folder per app with app.ts
   _template/               copyable starter (ignored by the loader)
   example-counter/         loaded example custom app
+  pomodoro-timer/ ...     50 new panel apps (see the list above)
 src/
   App.tsx                  preloads fonts/icons, shows loader, mounts Demo
   components/
@@ -220,6 +316,7 @@ src/
     types.ts               state and action types
     data.ts                profiles, app catalog, mock datasets, hotspot geometry
     engine.ts              pure reducer: keys, boot, profiles, app logic
+    toast.ts               shared toast/notification emitter (DND + history)
     draw.ts                LCD renderer (256×144) + amber greyscale blitter
     boot.ts / bootDraw.ts  boot menu, profiles, snapshots, recovery, installer, MCU
     builtin.ts             Power Meter and Router dashboard screens

@@ -22,17 +22,39 @@ interface Rect {
   h: number;
 }
 
+type SnapSide = "left" | "right";
+
 interface WindowState extends Rect {
   open: boolean;
   minimized: boolean;
   z: number;
   maximized: boolean;
+  /** Floating geometry to restore from a snap or maximize. */
   prev?: Rect;
+  /** Current half-screen snap while not maximized. */
+  snap?: SnapSide | null;
+  /** Snap state to restore when leaving maximize. */
+  prevSnapped?: SnapSide | null;
 }
+
+interface DeskNotification {
+  id: number;
+  text: string;
+  time: string;
+  kind: "info" | "ok" | "warn";
+  read: boolean;
+}
+
+type DeskOverlay = "calendar" | "notifications" | "overview" | "search" | "help";
+
+type GlyphId = WindowId | "home" | "trash" | "readme" | "search" | "bell" | "overview" | "help";
 
 const SCREEN_W = 480;
 const SCREEN_H = 300;
 const TOP_H = 20;
+const DOCK_H = 30;
+const WORK_Y = TOP_H;
+const WORK_H = SCREEN_H - TOP_H - DOCK_H;
 
 const INITIAL_WINDOWS: Record<WindowId, WindowState> = {
   files: { x: 54, y: 34, w: 292, h: 190, open: false, minimized: false, z: 1, maximized: false },
@@ -72,6 +94,8 @@ Profiles on the boot menu:
 Desktop tips:
   - Drag windows by the title bar
   - Double-click a title bar to maximize
+  - Alt+Left/Right snaps the active window; Alt+Up maximizes; Alt+Down restores
+  - Ctrl+Space (or the dock launcher) searches desktop apps; ? shows shortcuts
   - Dock: Files, Terminal, Browser, Video (MPV), Software, Monitor, Notes, Settings
   - Software lists all ${APPS.length} catalog apps; click Installed to remove or add them
   - Try 'handheld-os', 'profiles', '5g', 'sdr' or 'btrfs-show-space' in Terminal
@@ -304,7 +328,19 @@ function clamp(value: number, low: number, high: number): number {
   return Math.max(low, Math.min(high, value));
 }
 
-function DeskGlyph({ id, size = 15 }: { id: WindowId | "home" | "trash" | "readme"; size?: number }): ReactElement {
+function isoWeekNumber(value: Date): number {
+  const date = new Date(Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()));
+  const day = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
+function shortWindowTitle(id: WindowId): string {
+  return WINDOW_TITLES[id].split(" — ")[0];
+}
+
+function DeskGlyph({ id, size = 15 }: { id: GlyphId; size?: number }): ReactElement {
   const common = {
     width: size,
     height: size,
@@ -314,6 +350,8 @@ function DeskGlyph({ id, size = 15 }: { id: WindowId | "home" | "trash" | "readm
     strokeWidth: 1.2,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+    focusable: "false" as const,
   };
   if (id === "files" || id === "home") {
     return (
@@ -386,6 +424,40 @@ function DeskGlyph({ id, size = 15 }: { id: WindowId | "home" | "trash" | "readm
       <svg {...common}>
         <rect x="1.6" y="3" width="12.8" height="10" rx="1.4" />
         <path d="M6.6 5.7l4.2 2.3-4.2 2.3z" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+  if (id === "search") {
+    return (
+      <svg {...common}>
+        <circle cx="7" cy="7" r="4.3" />
+        <path d="M10.3 10.3l3 3" />
+      </svg>
+    );
+  }
+  if (id === "bell") {
+    return (
+      <svg {...common}>
+        <path d="M3.4 11.4h9.2l-1.1-1.7V7a3.5 3.5 0 0 0-7 0v2.7z" />
+        <path d="M6.5 12.6a1.6 1.6 0 0 0 3 0M8 2.2v1.2" />
+      </svg>
+    );
+  }
+  if (id === "overview") {
+    return (
+      <svg {...common}>
+        <rect x="2" y="2.4" width="5.2" height="4.6" rx="0.6" />
+        <rect x="8.8" y="2.4" width="5.2" height="4.6" rx="0.6" />
+        <rect x="2" y="9" width="5.2" height="4.6" rx="0.6" />
+        <rect x="8.8" y="9" width="5.2" height="4.6" rx="0.6" />
+      </svg>
+    );
+  }
+  if (id === "help") {
+    return (
+      <svg {...common}>
+        <circle cx="8" cy="8" r="6.2" />
+        <path d="M6.1 6.2a2 2 0 1 1 3.1 1.7c-.8.5-1.2.9-1.2 1.8M8 11.7v.2" />
       </svg>
     );
   }
@@ -515,6 +587,7 @@ function runTerminalCommand(
   openWindow: (id: WindowId) => void,
   setNotesDoc: (doc: { name: string; content: string }) => void,
   clear: () => void,
+  extras: { history: string[]; setTheme: (name: string) => boolean },
 ): TermLine[] {
   const input = raw.trim();
   if (!input) return [];
@@ -530,12 +603,55 @@ function runTerminalCommand(
       { text: "Available commands:", kind: "ok" },
       { text: "  ls · pwd · cat <file> · echo <text> · date · clear", kind: "out" },
       { text: "  whoami · uname -a · neofetch · ip a · usb", kind: "out" },
+      { text: "  uptime · free -h · df -h · history", kind: "out" },
+      { text: "  theme <original|dusk|plain> · open <app>", kind: "out" },
       { text: "  handheld-os · profiles · btrfs-show-space · power", kind: "out" },
       { text: "  openui · openui apps · openui profiles · apps", kind: "out" },
       { text: "  5g · modem · sdr · fpv scan · wifi scan", kind: "out" },
       { text: "  open <files|terminal|browser|video|software|monitor|notes|settings>", kind: "out" },
       { text: "  handheld web · reboot", kind: "out" },
     ];
+  }
+  if (lower === "uptime") {
+    return [
+      { text: " 15:42:07 up 3:42,  1 user,  load average: 0.42, 0.31, 0.28", kind: "ok" },
+      { text: "Session: Desktop Mode · USB-C DP Alt · simulated uptime", kind: "out" },
+    ];
+  }
+  if (lower === "free") {
+    return [
+      { text: "               total        used        free      shared  buff/cache   available", kind: "out" },
+      { text: "Mem:           7.6Gi       2.1Gi       4.6Gi        84Mi       1.2Gi       5.2Gi", kind: "out" },
+      { text: "Swap:          2.0Gi          0B       2.0Gi", kind: "out" },
+      { text: "Mock memory table for the simulation.", kind: "ok" },
+    ];
+  }
+  if (lower === "df") {
+    return [
+      { text: "Filesystem      Size  Used Avail Use% Mounted on", kind: "out" },
+      { text: "/dev/root        64G   34G   24G  59% /", kind: "out" },
+      { text: "tmpfs           3.8G   12M  3.8G   1% /run", kind: "out" },
+      { text: "/dev/mmcblk0p1  119G  4.1G  115G   4% /media/sd", kind: "out" },
+      { text: "/dev/nvme0n1p1  931G  118G  813G  13% /mnt/nvme", kind: "out" },
+    ];
+  }
+  if (lower === "history") {
+    if (extras.history.length === 0) return [{ text: "No command history yet.", kind: "out" }];
+    return [
+      { text: "Command history (this session):", kind: "ok" },
+      ...extras.history.slice(-12).map((entry, index) => ({
+        text: `${String(Math.max(1, extras.history.length - Math.min(12, extras.history.length) + index + 1)).padStart(3, " ")}  ${entry}`,
+        kind: "out" as const,
+      })),
+    ];
+  }
+  if (lower === "theme") {
+    const name = arg.trim().toLowerCase();
+    if (!name) return [{ text: "usage: theme <original|dusk|plain>", kind: "warn" }];
+    if (extras.setTheme(name)) {
+      return [{ text: `Desktop wallpaper set to ${name}.`, kind: "ok" }];
+    }
+    return [{ text: `theme: unknown wallpaper '${arg}' (use original, dusk or plain)`, kind: "warn" }];
   }
   if (lower === "ls") {
     const entries = FILE_SYSTEM["/home/lab"].map((item) => (item.kind === "folder" ? `${item.name}/` : item.name));
@@ -701,9 +817,13 @@ function runTerminalCommand(
 function TerminalApp({
   openWindow,
   setNotesDoc,
+  onNotify,
+  setTheme,
 }: {
   openWindow: (id: WindowId) => void;
   setNotesDoc: (doc: { name: string; content: string }) => void;
+  onNotify: (text: string, kind?: DeskNotification["kind"]) => void;
+  setTheme: (name: string) => boolean;
 }): ReactElement {
   const [lines, setLines] = useState<TermLine[]>(TERMINAL_SESSION);
   const [value, setValue] = useState("");
@@ -727,6 +847,7 @@ function TerminalApp({
       () => {
         cleared.current = true;
       },
+      { history, setTheme },
     );
     if (cleared.current) {
       setLines([]);
@@ -734,7 +855,11 @@ function TerminalApp({
       const cmdLine: TermLine = { text: `lab@handheld:~$ ${raw}`, kind: "cmd" };
       setLines((prev) => [...prev, cmdLine, ...output].slice(-160));
     }
-    if (raw.trim()) setHistory((prev) => [...prev, raw].slice(-40));
+    const trimmed = raw.trim();
+    if (trimmed) {
+      if (trimmed.toLowerCase() !== "clear") onNotify(`Terminal: ${trimmed.slice(0, 42)}`);
+      setHistory((prev) => [...prev, raw].slice(-40));
+    }
     setHistIndex(-1);
     setValue("");
   };
@@ -1200,6 +1325,7 @@ function SoftwareApp({
   onToggleApp: (id: AppId) => void;
 }): ReactElement {
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("All");
   const [selected, setSelected] = useState<string>(APPS[0]?.id ?? "");
   const installed = useMemo(() => {
     const map: Record<string, boolean> = {};
@@ -1207,23 +1333,38 @@ function SoftwareApp({
     return map;
   }, [removedApps]);
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { All: APPS.length };
+    for (const app of APPS) {
+      const name = appCategory(app.id);
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+    return counts;
+  }, []);
+
+  const categories = useMemo(
+    () => ["All", ...APP_CATEGORY_ORDER.filter((name) => (categoryCounts[name] ?? 0) > 0)],
+    [categoryCounts],
+  );
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return APPS;
     return APPS.filter((app) => {
-      const category = appCategory(app.id);
-      return [app.name, app.description, app.runtime, category].some((field) =>
+      const appCat = appCategory(app.id);
+      if (category !== "All" && appCat !== category) return false;
+      if (!needle) return true;
+      return [app.name, app.description, app.runtime, app.status, appCat].some((field) =>
         field.toLowerCase().includes(needle),
       );
     });
-  }, [query]);
+  }, [category, query]);
 
   const groups = APP_CATEGORY_ORDER.map((category) => ({
     category,
     apps: filtered.filter((app) => appCategory(app.id) === category),
   })).filter((group) => group.apps.length > 0);
 
-  const current = filtered.find((app) => app.id === selected) ?? filtered[0] ?? APPS[0];
+  const current = filtered.find((app) => app.id === selected) ?? filtered[0];
   const installedCount = APPS.filter((app) => installed[app.id]).length;
   const currentInstalled = current ? !!installed[current.id] : false;
   const currentCategory = current ? appCategory(current.id) : "System";
@@ -1245,10 +1386,27 @@ function SoftwareApp({
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>
+      <div className="software__filters" role="group" aria-label="Filter apps by category">
+        {categories.map((name) => (
+          <button
+            key={name}
+            type="button"
+            className={`software__chip${category === name ? " is-active" : ""}`}
+            aria-pressed={category === name}
+            onClick={() => setCategory(name)}
+          >
+            {name} <b>{categoryCounts[name] ?? 0}</b>
+          </button>
+        ))}
+        <span className="software__resultcount">{filtered.length} shown</span>
+      </div>
       <div className="software__body">
         <div className="software__list" role="listbox" aria-label="App catalog">
           {groups.length === 0 ? (
-            <p className="software__empty">No apps match “{query}”.</p>
+            <p className="software__empty">
+              No apps match{query.trim() ? ` “${query.trim()}”` : ""}
+              {category !== "All" ? ` in ${category}` : ""}.
+            </p>
           ) : (
             groups.map((group) => (
               <div key={group.category} className="software__group">
@@ -1527,23 +1685,33 @@ function drawVideoFrame(
   ctx.fillRect(0, 0, w, h);
 }
 
+const MPV_SPEEDS = [0.5, 1, 1.5, 2] as const;
+
 function VideoApp(): ReactElement {
   const [clipIndex, setClipIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [position, setPosition] = useState(0);
+  const [speedIndex, setSpeedIndex] = useState(1);
+  const [loop, setLoop] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const clip = VIDEO_CLIPS[clipIndex] ?? VIDEO_CLIPS[0];
+  const speed = MPV_SPEEDS[speedIndex] ?? 1;
 
   useEffect(() => {
     if (!playing) return;
     const id = window.setInterval(() => {
       setPosition((prev) => {
-        const next = prev + 0.1;
-        return next >= clip.duration ? 0 : next;
+        const next = prev + 0.1 * speed;
+        if (next < clip.duration) return next;
+        return loop ? 0 : clip.duration;
       });
     }, 100);
     return () => window.clearInterval(id);
-  }, [playing, clip.duration]);
+  }, [playing, clip.duration, speed, loop]);
+
+  useEffect(() => {
+    if (!loop && playing && position >= clip.duration) setPlaying(false);
+  }, [clip.duration, loop, playing, position]);
 
   useEffect(() => {
     drawVideoFrame(canvasRef.current, clip.kind, position, clip.duration);
@@ -1554,6 +1722,8 @@ function VideoApp(): ReactElement {
     setPosition(0);
     setPlaying(true);
   };
+
+  const seekPercent = clamp((position / Math.max(1, clip.duration)) * 100, 0, 100);
 
   return (
     <div className="mpv">
@@ -1574,19 +1744,48 @@ function VideoApp(): ReactElement {
           className="mpv__play"
           aria-label={playing ? "Pause video" : "Play video"}
           title={playing ? "Pause" : "Play"}
-          onClick={() => setPlaying((value) => !value)}
+          onClick={() => {
+            if (!playing && position >= clip.duration) setPosition(0);
+            setPlaying((value) => !value);
+          }}
         >
           {playing ? "Pause" : "Play"}
         </button>
-        <input
-          type="range"
-          min={0}
-          max={clip.duration}
-          step={0.1}
-          value={Math.min(position, clip.duration)}
-          aria-label="Seek video"
-          onChange={(event) => setPosition(Number(event.target.value))}
-        />
+        <label className="mpv__seek">
+          <span className="mpv__sr">Seek video</span>
+          <span className="mpv__seek-track" aria-hidden="true">
+            <i style={{ width: `${seekPercent}%` }} />
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={clip.duration}
+            step={0.1}
+            value={Math.min(position, clip.duration)}
+            aria-label="Seek video"
+            aria-valuetext={`${formatClipTime(position)} of ${formatClipTime(clip.duration)}`}
+            onChange={(event) => setPosition(Number(event.target.value))}
+          />
+        </label>
+        <button
+          type="button"
+          className="mpv__flag"
+          aria-label={`Playback speed ${speed}x`}
+          title={`Playback speed ${speed}x`}
+          onClick={() => setSpeedIndex((prev) => (prev + 1) % MPV_SPEEDS.length)}
+        >
+          {speed}x
+        </button>
+        <button
+          type="button"
+          className={`mpv__flag${loop ? " is-on" : ""}`}
+          aria-label={loop ? "Loop playback on" : "Loop playback off"}
+          aria-pressed={loop}
+          title={loop ? "Loop on" : "Loop off"}
+          onClick={() => setLoop((value) => !value)}
+        >
+          Loop
+        </button>
         <button type="button" aria-label="Next clip" title="Next clip" onClick={() => switchClip(1)}>
           ›
         </button>
@@ -1613,7 +1812,9 @@ function VideoApp(): ReactElement {
         <span>
           {formatClipTime(position)} / {formatClipTime(clip.duration)}
         </span>
-        <span>256×144 · 25 fps · Volume 70%</span>
+        <span>
+          256×144 · 25 fps · {speed}x{loop ? " · Loop" : ""}
+        </span>
       </div>
     </div>
   );
@@ -1762,26 +1963,56 @@ function MonitorApp(): ReactElement {
 function NotesApp({
   doc,
   onChange,
+  onNotify,
 }: {
   doc: { name: string; content: string };
   onChange: (content: string) => void;
+  onNotify: (text: string, kind?: DeskNotification["kind"]) => void;
 }): ReactElement {
   const [saved, setSaved] = useState("READY");
   const words = doc.content.trim() ? doc.content.trim().split(/\s+/).length : 0;
+  const lines = doc.content.length === 0 ? 0 : doc.content.split("\n").length;
+  const stamp = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+
   useEffect(() => {
     setSaved("READY");
   }, [doc.name]);
+
+  const exportNote = () => {
+    const fileName = doc.name.replace(/[\\/:*?"<>|]+/g, "_").trim() || "note.txt";
+    const blob = new Blob([doc.content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setSaved(`EXPORTED ${stamp()}`);
+    onNotify(`Exported ${doc.name}`, "ok");
+  };
+
   return (
     <div className="notes">
       <div className="notes__bar">
         <span className="notes__name">{doc.name}</span>
         <span className="notes__count">
-          {words} words · {doc.content.length} chars
+          {words}w · {doc.content.length}c
         </span>
         <button
           type="button"
+          title={`Download ${doc.name}`}
+          aria-label={`Export ${doc.name} as text file`}
+          onClick={exportNote}
+        >
+          Export
+        </button>
+        <button
+          type="button"
           onClick={() => {
-            setSaved(`SAVED ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`);
+            setSaved(`SAVED ${stamp()}`);
+            onNotify(`Saved ${doc.name}`, "ok");
           }}
         >
           Save
@@ -1796,7 +2027,12 @@ function NotesApp({
           setSaved("EDITED");
         }}
       />
-      <div className="notes__status">{saved}</div>
+      <div className="notes__status">
+        <span>{saved}</span>
+        <span>
+          {words} words · {doc.content.length} chars · {lines} lines
+        </span>
+      </div>
     </div>
   );
 }
@@ -1874,7 +2110,7 @@ function SettingsApp({
         </button>
       </div>
       <div className="dsettings__row">
-        <span>Notifications</span>
+        <span>Desktop tips</span>
         <button
           type="button"
           className={settings.notifications ? "is-on" : undefined}
@@ -1924,6 +2160,17 @@ const DOCK_APPS: Array<{ id: WindowId; label: string }> = [
   { id: "settings", label: "Settings" },
 ];
 
+const APP_KEYWORDS: Record<WindowId, string> = {
+  files: "file manager home folder",
+  terminal: "shell console command",
+  browser: "web page internet",
+  video: "mpv player media clip",
+  software: "apps app manager install",
+  monitor: "system cpu memory graphs",
+  notes: "text editor readme document",
+  settings: "preferences wallpaper night light dock",
+};
+
 export function DesktopStage({
   removedApps = [],
   onToggleApp = () => {},
@@ -1950,11 +2197,20 @@ export function DesktopStage({
   const [layout, setLayout] = useState({ scale: 1, x: 0, y: 0 });
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
+  const [notifications, setNotifications] = useState<DeskNotification[]>([]);
+  const [overlay, setOverlay] = useState<DeskOverlay | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchIndex, setSearchIndex] = useState(0);
+  const [desktopShown, setDesktopShown] = useState(false);
   const zRef = useRef(20);
   const shellRef = useRef<HTMLElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const headerFsRef = useRef<HTMLButtonElement | null>(null);
   const topFsRef = useRef<HTMLButtonElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const notifIdRef = useRef(0);
+  const overlayReturnRef = useRef<HTMLElement | null>(null);
+  const showDesktopRef = useRef<WindowId[]>([]);
   const scaleRef = useRef(1);
   const dragRef = useRef({ id: null as WindowId | null, pointerId: -1, startX: 0, startY: 0, originX: 0, originY: 0 });
   const wasFullscreenRef = useRef(false);
@@ -1963,6 +2219,19 @@ export function DesktopStage({
   useEffect(() => {
     const id = window.setInterval(() => setClock(new Date()), 15000);
     return () => window.clearInterval(id);
+  }, []);
+
+  const pushNotification = useCallback((text: string, kind: DeskNotification["kind"] = "info") => {
+    const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    notifIdRef.current += 1;
+    const entry: DeskNotification = {
+      id: notifIdRef.current,
+      text,
+      time: stamp,
+      kind,
+      read: false,
+    };
+    setNotifications((prev) => [...prev, entry].slice(-12));
   }, []);
 
   useEffect(() => {
@@ -2011,13 +2280,65 @@ export function DesktopStage({
   }, []);
 
   const toggleFullscreen = useCallback(() => {
+    pushNotification(isFullscreen ? "Fullscreen desktop off" : "Fullscreen desktop on");
     if (isFullscreen) void exitFullscreen();
     else void enterFullscreen();
-  }, [enterFullscreen, exitFullscreen, isFullscreen]);
+  }, [enterFullscreen, exitFullscreen, isFullscreen, pushNotification]);
 
   useEffect(() => {
     if (!visible && isFullscreen) void exitFullscreen();
+    if (!visible) {
+      setOverlay(null);
+      overlayReturnRef.current = null;
+    }
   }, [exitFullscreen, isFullscreen, visible]);
+
+  const restoreOverlayFocus = useCallback(() => {
+    const target = overlayReturnRef.current;
+    overlayReturnRef.current = null;
+    if (target && document.contains(target)) {
+      window.setTimeout(() => target.focus(), 0);
+    }
+  }, []);
+
+  const closeOverlay = useCallback(() => {
+    setOverlay(null);
+    restoreOverlayFocus();
+  }, [restoreOverlayFocus]);
+
+  const toggleOverlay = useCallback(
+    (next: DeskOverlay, trigger?: HTMLElement | null) => {
+      if (overlay === next) {
+        setOverlay(null);
+        restoreOverlayFocus();
+        return;
+      }
+      const source =
+        trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      overlayReturnRef.current = source && source !== document.body ? source : null;
+      if (next === "search") {
+        setSearchQuery("");
+        setSearchIndex(0);
+      }
+      setOverlay(next);
+    },
+    [overlay, restoreOverlayFocus],
+  );
+
+  useEffect(() => {
+    if (overlay !== "search") return;
+    const id = window.setTimeout(() => searchInputRef.current?.focus(), 20);
+    return () => window.clearTimeout(id);
+  }, [overlay]);
+
+  useEffect(() => {
+    if (overlay !== "notifications") return;
+    setNotifications((prev) =>
+      prev.some((entry) => !entry.read)
+        ? prev.map((entry) => (entry.read ? entry : { ...entry, read: true }))
+        : prev,
+    );
+  }, [overlay, notifications]);
 
   // Move keyboard focus into the desktop when entering fullscreen, and back
   // to the header control when leaving, so the hidden header never keeps it.
@@ -2059,27 +2380,6 @@ export function DesktopStage({
   }, [fallbackFullscreen]);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!visible) return;
-      if (event.key === "Escape" && isFullscreen) {
-        event.preventDefault();
-        event.stopPropagation();
-        void exitFullscreen();
-        return;
-      }
-      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-      if (event.key.toLowerCase() !== "f") return;
-      const target = event.target as HTMLElement | null;
-      if (target && target.closest("input, textarea, select, [contenteditable='true']")) return;
-      event.preventDefault();
-      event.stopPropagation();
-      toggleFullscreen();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [exitFullscreen, fallbackFullscreen, isFullscreen, toggleFullscreen, visible]);
-
-  useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
     const update = () => {
@@ -2119,12 +2419,31 @@ export function DesktopStage({
         [id]: { ...prev[id], open: true, minimized: false, z },
       }));
       setActive(id);
+      setDesktopShown((shown) => {
+        if (shown) {
+          showDesktopRef.current = [];
+          return false;
+        }
+        return shown;
+      });
+      pushNotification(`Opened ${shortWindowTitle(id)}`);
     },
-    [],
+    [pushNotification],
   );
 
   const closeWindow = useCallback((id: WindowId) => {
-    setWindows((prev) => ({ ...prev, [id]: { ...prev[id], open: false, minimized: false, maximized: false } }));
+    setWindows((prev) => ({
+      ...prev,
+      [id]: {
+        ...prev[id],
+        open: false,
+        minimized: false,
+        maximized: false,
+        snap: null,
+        prevSnapped: null,
+        prev: undefined,
+      },
+    }));
     setActive((current) => (current === id ? null : current));
   }, []);
 
@@ -2133,35 +2452,219 @@ export function DesktopStage({
     setActive((current) => (current === id ? null : current));
   }, []);
 
-  const toggleMaximize = useCallback((id: WindowId) => {
-    zRef.current += 1;
-    const z = zRef.current;
-    setWindows((prev) => {
-      const win = prev[id];
-      if (win.maximized && win.prev) {
+  const toggleMaximize = useCallback(
+    (id: WindowId) => {
+      const win = windows[id];
+      if (!win) return;
+      zRef.current += 1;
+      const z = zRef.current;
+      setWindows((prev) => {
+        const cur = prev[id];
+        if (!cur) return prev;
+        if (cur.maximized && cur.prev) {
+          if (cur.prevSnapped) {
+            const rect: Rect =
+              cur.prevSnapped === "left"
+                ? { x: 0, y: WORK_Y, w: SCREEN_W / 2, h: WORK_H }
+                : { x: SCREEN_W / 2, y: WORK_Y, w: SCREEN_W / 2, h: WORK_H };
+            return {
+              ...prev,
+              [id]: {
+                ...cur,
+                ...rect,
+                prev: cur.prev,
+                prevSnapped: null,
+                snap: cur.prevSnapped,
+                maximized: false,
+                minimized: false,
+                z,
+              },
+            };
+          }
+          return {
+            ...prev,
+            [id]: {
+              ...cur,
+              ...cur.prev,
+              prev: undefined,
+              prevSnapped: null,
+              snap: null,
+              maximized: false,
+              minimized: false,
+              z,
+            },
+          };
+        }
+        const origin: Rect = cur.snap && cur.prev ? cur.prev : { x: cur.x, y: cur.y, w: cur.w, h: cur.h };
         return {
           ...prev,
-          [id]: { ...win, ...win.prev, prev: undefined, maximized: false, minimized: false, z },
+          [id]: {
+            ...cur,
+            x: 0,
+            y: WORK_Y,
+            w: SCREEN_W,
+            h: WORK_H,
+            prev: origin,
+            prevSnapped: cur.snap ?? null,
+            snap: null,
+            maximized: true,
+            minimized: false,
+            z,
+          },
         };
+      });
+      setActive(id);
+      pushNotification(`${win.maximized ? "Restored" : "Maximized"} ${shortWindowTitle(id)}`);
+    },
+    [pushNotification, windows],
+  );
+
+  const snapActive = useCallback(
+    (mode: SnapSide | "maximize" | "restore") => {
+      const id = active;
+      if (!id) return;
+      const win = windows[id];
+      if (!win || !win.open || win.minimized) return;
+      if (mode === "maximize") {
+        toggleMaximize(id);
+        return;
       }
-      const prevRect: Rect = { x: win.x, y: win.y, w: win.w, h: win.h };
-      return {
-        ...prev,
-        [id]: {
-          ...win,
-          x: 0,
-          y: TOP_H,
-          w: SCREEN_W,
-          h: SCREEN_H - TOP_H - 30,
-          prev: prevRect,
-          maximized: true,
-          minimized: false,
-          z,
-        },
-      };
+      if (mode === "restore") {
+        if (win.maximized) {
+          toggleMaximize(id);
+          return;
+        }
+        if (!win.snap || !win.prev) return;
+        zRef.current += 1;
+        const z = zRef.current;
+        setWindows((prev) => {
+          const cur = prev[id];
+          if (!cur) return prev;
+          const origin = cur.prev ?? cur;
+          return {
+            ...prev,
+            [id]: {
+              ...cur,
+              ...origin,
+              prev: undefined,
+              prevSnapped: null,
+              snap: null,
+              maximized: false,
+              minimized: false,
+              z,
+            },
+          };
+        });
+        setActive(id);
+        pushNotification(`Restored ${shortWindowTitle(id)}`);
+        return;
+      }
+      zRef.current += 1;
+      const z = zRef.current;
+      setWindows((prev) => {
+        const cur = prev[id];
+        if (!cur) return prev;
+        const origin: Rect = cur.maximized && cur.prev ? cur.prev : cur.snap && cur.prev ? cur.prev : { x: cur.x, y: cur.y, w: cur.w, h: cur.h };
+        const rect: Rect =
+          mode === "left"
+            ? { x: 0, y: WORK_Y, w: SCREEN_W / 2, h: WORK_H }
+            : { x: SCREEN_W / 2, y: WORK_Y, w: SCREEN_W / 2, h: WORK_H };
+        return {
+          ...prev,
+          [id]: {
+            ...cur,
+            ...rect,
+            prev: origin,
+            prevSnapped: null,
+            snap: mode,
+            maximized: false,
+            minimized: false,
+            z,
+          },
+        };
+      });
+      setActive(id);
+      pushNotification(`Snapped ${shortWindowTitle(id)} ${mode}`);
+    },
+    [active, pushNotification, toggleMaximize, windows],
+  );
+
+  const toggleShowDesktop = useCallback(() => {
+    if (!desktopShown) {
+      const ids = WINDOW_ORDER.filter((id) => windows[id].open && !windows[id].minimized);
+      showDesktopRef.current = ids;
+      setWindows((prev) => {
+        const next = { ...prev };
+        for (const id of WINDOW_ORDER) {
+          if (next[id].open && !next[id].minimized) next[id] = { ...next[id], minimized: true };
+        }
+        return next;
+      });
+      setActive(null);
+      setDesktopShown(true);
+      pushNotification("Show desktop — windows minimized");
+      return;
+    }
+    const ids = showDesktopRef.current;
+    showDesktopRef.current = [];
+    setWindows((prev) => {
+      const next = { ...prev };
+      for (const id of ids) {
+        if (next[id].open) {
+          zRef.current += 1;
+          next[id] = { ...next[id], minimized: false, z: zRef.current };
+        }
+      }
+      return next;
     });
-    setActive(id);
+    const lastOpen = [...ids].reverse().find((id) => windows[id].open) ?? null;
+    setActive(lastOpen);
+    setDesktopShown(false);
+    pushNotification("Windows restored");
+  }, [desktopShown, pushNotification, windows]);
+
+  const clearNotifications = useCallback(() => {
+    setNotifications([]);
   }, []);
+
+  const updateDeskSettings = useCallback(
+    (next: DeskSettings) => {
+      if (next.wallpaper !== deskSettings.wallpaper) {
+        pushNotification(`Wallpaper: ${WALLPAPERS[next.wallpaper]}`);
+      } else if (next.nightLight !== deskSettings.nightLight) {
+        pushNotification(`Night light ${next.nightLight ? "on" : "off"}`);
+      } else if (next.dock !== deskSettings.dock) {
+        pushNotification(`Dock ${next.dock ? "shown" : "hidden"}`);
+      } else if (next.notifications !== deskSettings.notifications) {
+        pushNotification(`Desktop tips ${next.notifications ? "on" : "off"}`);
+      }
+      setDeskSettings(next);
+    },
+    [deskSettings, pushNotification],
+  );
+
+  const applyTheme = useCallback(
+    (name: string): boolean => {
+      const index = WALLPAPERS.findIndex((item) => item.toLowerCase() === name.toLowerCase());
+      if (index < 0) return false;
+      if (index !== deskSettings.wallpaper) {
+        setDeskSettings((prev) => ({ ...prev, wallpaper: index }));
+        pushNotification(`Wallpaper: ${WALLPAPERS[index]}`, "ok");
+      }
+      return true;
+    },
+    [deskSettings.wallpaper, pushNotification],
+  );
+
+  const handleToggleApp = useCallback(
+    (id: AppId) => {
+      const wasRemoved = removedApps.includes(id);
+      onToggleApp(id);
+      const app = APPS.find((entry) => entry.id === id);
+      pushNotification(`${wasRemoved ? "Installed" : "Removed"} ${app?.name ?? id}`, wasRemoved ? "ok" : "info");
+    },
+    [onToggleApp, pushNotification, removedApps],
+  );
 
   const openText = useCallback(
     (name: string, content: string) => {
@@ -2200,6 +2703,9 @@ export function DesktopStage({
       const win = prev[id];
       const x = clamp(drag.originX + dx, 70 - win.w, SCREEN_W - 70);
       const y = clamp(drag.originY + dy, TOP_H, SCREEN_H - 50);
+      if (win.snap) {
+        return { ...prev, [id]: { ...win, x, y, snap: null, prev: undefined, prevSnapped: null } };
+      }
       return { ...prev, [id]: { ...win, x, y } };
     });
   };
@@ -2211,25 +2717,139 @@ export function DesktopStage({
     }
   };
 
+  const searchResults = useMemo(() => {
+    const needle = searchQuery.trim().toLowerCase();
+    const list = DOCK_APPS.map((item) => ({
+      id: item.id,
+      label: item.label,
+      title: WINDOW_TITLES[item.id],
+      keywords: APP_KEYWORDS[item.id],
+    }));
+    if (!needle) return list;
+    return list.filter((item) =>
+      [item.label, item.title, item.keywords, item.id].some((field) => field.toLowerCase().includes(needle)),
+    );
+  }, [searchQuery]);
+
+  const launchApp = useCallback(
+    (id: WindowId) => {
+      openWindow(id);
+      closeOverlay();
+    },
+    [closeOverlay, openWindow],
+  );
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!visible) return;
+      const target = event.target as HTMLElement | null;
+      const typing =
+        !!target && !!target.closest("input, textarea, select, [contenteditable='true']");
+      if (event.key === "Escape") {
+        if (overlay) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeOverlay();
+          return;
+        }
+        if (isFullscreen) {
+          event.preventDefault();
+          event.stopPropagation();
+          void exitFullscreen();
+          return;
+        }
+        return;
+      }
+      if (event.ctrlKey && !event.altKey && !event.metaKey && event.code === "Space") {
+        if (typing && overlay !== "search") return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) {
+          if (overlay === "search") closeOverlay();
+          else toggleOverlay("search");
+        }
+        return;
+      }
+      if (event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (typing) return;
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "ArrowUp" || event.key === "ArrowDown") {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) {
+            snapActive(
+              event.key === "ArrowLeft"
+                ? "left"
+                : event.key === "ArrowRight"
+                  ? "right"
+                  : event.key === "ArrowUp"
+                    ? "maximize"
+                    : "restore",
+            );
+          }
+        }
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+      if (typing) return;
+      if (event.key === "?") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (overlay === "help") closeOverlay();
+        else toggleOverlay("help");
+        return;
+      }
+      if (event.key.toLowerCase() !== "f") return;
+      event.preventDefault();
+      event.stopPropagation();
+      toggleFullscreen();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [closeOverlay, exitFullscreen, isFullscreen, overlay, snapActive, toggleFullscreen, toggleOverlay, visible]);
+
   const wallpaperClass = WALLPAPER_CLASSES[deskSettings.wallpaper] ?? WALLPAPER_CLASSES[0];
   const dateLabel = clock.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
+  const fullDateLabel = clock.toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
   const timeLabel = clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const weekNumber = isoWeekNumber(clock);
   const activeWindowLabel =
-    active && windows[active].open && !windows[active].minimized
-      ? WINDOW_TITLES[active].split(" — ")[0]
-      : "Desktop";
+    active && windows[active].open && !windows[active].minimized ? shortWindowTitle(active) : "Desktop";
+  const unreadCount = notifications.filter((entry) => !entry.read).length;
+  const openWindowCount = WINDOW_ORDER.filter((id) => windows[id].open).length;
+  const clampedSearchIndex = Math.min(searchIndex, Math.max(0, searchResults.length - 1));
+  const selectedSearch = searchResults[clampedSearchIndex] ?? null;
 
   const renderApp = (id: WindowId): ReactNode => {
     if (id === "files") return <FilesApp onOpenText={openText} />;
-    if (id === "terminal") return <TerminalApp openWindow={openWindow} setNotesDoc={setNotesDoc} />;
+    if (id === "terminal") {
+      return (
+        <TerminalApp
+          openWindow={openWindow}
+          setNotesDoc={setNotesDoc}
+          onNotify={pushNotification}
+          setTheme={applyTheme}
+        />
+      );
+    }
     if (id === "browser") return <BrowserApp />;
     if (id === "video") return <VideoApp />;
-    if (id === "software") return <SoftwareApp removedApps={removedApps} onToggleApp={onToggleApp} />;
+    if (id === "software") return <SoftwareApp removedApps={removedApps} onToggleApp={handleToggleApp} />;
     if (id === "monitor") return <MonitorApp />;
     if (id === "notes") {
-      return <NotesApp doc={notesDoc} onChange={(content) => setNotesDoc((prev) => ({ ...prev, content }))} />;
+      return (
+        <NotesApp
+          doc={notesDoc}
+          onChange={(content) => setNotesDoc((prev) => ({ ...prev, content }))}
+          onNotify={pushNotification}
+        />
+      );
     }
-    return <SettingsApp settings={deskSettings} onChange={setDeskSettings} />;
+    return <SettingsApp settings={deskSettings} onChange={updateDeskSettings} />;
   };
 
   return (
@@ -2268,8 +2888,8 @@ export function DesktopStage({
               style={{ transform: `translate(${layout.x}px, ${layout.y}px) scale(${layout.scale})` }}
               onKeyDown={(event) => {
                 const target = event.target as HTMLElement;
-                if (target.closest("input, textarea, select")) return;
                 event.stopPropagation();
+                if (target.closest("input, textarea, select, [contenteditable='true']")) return;
               }}
             >
               <div className="desk-wallpaper" aria-hidden="true">
@@ -2286,15 +2906,61 @@ export function DesktopStage({
                   <span className="desk-top__brand">F</span>
                   <span className="desk-top__active">{activeWindowLabel}</span>
                 </div>
-                <div className="desk-top__clock">
+                <button
+                  type="button"
+                  className="desk-top__clock"
+                  aria-haspopup="dialog"
+                  aria-expanded={overlay === "calendar"}
+                  aria-label={`Date and time ${dateLabel} ${timeLabel}. Open calendar and quick settings`}
+                  title="Date, time and quick settings"
+                  onClick={(event) => toggleOverlay("calendar", event.currentTarget)}
+                >
                   <span className="desk-top__mode">Desktop Mode</span>
                   <span className="desk-top__date">{dateLabel}</span>
                   <strong>{timeLabel}</strong>
-                </div>
+                </button>
                 <div className="desk-top__right">
                   <span className="desk-top__link">USB-C</span>
                   <span className="desk-top__vol">VOL 70</span>
                   <span className="desk-top__batt">87%</span>
+                  <button
+                    type="button"
+                    className="desk-top__icon"
+                    aria-haspopup="dialog"
+                    aria-expanded={overlay === "notifications"}
+                    aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
+                    title="Notifications"
+                    onClick={(event) => toggleOverlay("notifications", event.currentTarget)}
+                  >
+                    <DeskGlyph id="bell" size={11} />
+                    {unreadCount > 0 && (
+                      <b className="desk-top__badge" aria-hidden="true">
+                        {unreadCount > 9 ? "9+" : unreadCount}
+                      </b>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="desk-top__icon"
+                    aria-haspopup="dialog"
+                    aria-expanded={overlay === "overview"}
+                    aria-label="Window overview"
+                    title="Window overview"
+                    onClick={(event) => toggleOverlay("overview", event.currentTarget)}
+                  >
+                    <DeskGlyph id="overview" size={11} />
+                  </button>
+                  <button
+                    type="button"
+                    className="desk-top__icon"
+                    aria-haspopup="dialog"
+                    aria-expanded={overlay === "help"}
+                    aria-label="Keyboard shortcuts"
+                    title="Keyboard shortcuts (?)"
+                    onClick={(event) => toggleOverlay("help", event.currentTarget)}
+                  >
+                    <DeskGlyph id="help" size={11} />
+                  </button>
                   <button
                     ref={topFsRef}
                     type="button"
@@ -2383,7 +3049,7 @@ export function DesktopStage({
                       </button>
                       <button
                         type="button"
-                        aria-label={`Maximize ${WINDOW_TITLES[id]}`}
+                        aria-label={`${win.maximized ? "Restore" : "Maximize"} ${WINDOW_TITLES[id]}`}
                         onPointerDown={(event) => event.stopPropagation()}
                         onClick={() => toggleMaximize(id)}
                       >
@@ -2409,9 +3075,10 @@ export function DesktopStage({
                   <button
                     type="button"
                     className="desk-dock__launcher"
-                    title="Desktop launcher"
-                    aria-label="Open desktop launcher"
-                    onClick={() => openWindow("software")}
+                    title="Search desktop apps (Ctrl+Space)"
+                    aria-label="Search desktop apps"
+                    aria-expanded={overlay === "search"}
+                    onClick={(event) => toggleOverlay("search", event.currentTarget)}
                   >
                     <span className="desk-flipper-logo desk-flipper-logo--dock" aria-hidden="true" />
                   </button>
@@ -2452,6 +3119,297 @@ export function DesktopStage({
               {deskSettings.notifications && active === null && (
                 <div className="desk-toast">Click a dock icon to open an app</div>
               )}
+
+              {overlay && (
+                <div
+                  className={`desk-overlay-backdrop${overlay === "search" || overlay === "help" ? " desk-overlay-backdrop--modal" : ""}`}
+                  aria-hidden="true"
+                  onPointerDown={closeOverlay}
+                />
+              )}
+
+              {overlay === "calendar" && (
+                <div className="desk-popover desk-clockpop" role="dialog" aria-label="Date, time and quick settings">
+                  <div className="desk-popover__head">
+                    <span>Desktop clock</span>
+                    <button type="button" className="desk-popover__close" aria-label="Close calendar" onClick={closeOverlay}>
+                      ×
+                    </button>
+                  </div>
+                  <strong className="desk-clockpop__time">{timeLabel}</strong>
+                  <span className="desk-clockpop__date">{fullDateLabel}</span>
+                  <div className="desk-clockpop__meta">
+                    <span>ISO week {weekNumber}</span>
+                    <span>Up 03:42</span>
+                  </div>
+                  <div className="desk-clockpop__row">
+                    <span>Night light</span>
+                    <button
+                      type="button"
+                      className={`desk-pill${deskSettings.nightLight ? " is-on" : ""}`}
+                      aria-pressed={deskSettings.nightLight}
+                      onClick={() => updateDeskSettings({ ...deskSettings, nightLight: !deskSettings.nightLight })}
+                    >
+                      {deskSettings.nightLight ? "On" : "Off"}
+                    </button>
+                  </div>
+                  <p className="desk-popover__foot">USB-C DP Alt · 2560×1600 @ 120 Hz</p>
+                </div>
+              )}
+
+              {overlay === "notifications" && (
+                <div className="desk-popover desk-notify" role="dialog" aria-label="Notifications">
+                  <div className="desk-popover__head">
+                    <strong>Notifications</strong>
+                    <span className="desk-popover__actions">
+                      <button
+                        type="button"
+                        className="desk-popover__action"
+                        disabled={notifications.length === 0}
+                        onClick={clearNotifications}
+                      >
+                        Clear all
+                      </button>
+                      <button
+                        type="button"
+                        className="desk-popover__close"
+                        aria-label="Close notifications"
+                        onClick={closeOverlay}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p className="desk-popover__empty">No notifications yet. Open an app or run a terminal command.</p>
+                  ) : (
+                    <ul className="desk-notify__list">
+                      {[...notifications].reverse().map((item) => (
+                        <li key={item.id} className={`desk-notify__item desk-notify__item--${item.kind}`}>
+                          <span className="desk-notify__dot" aria-hidden="true" />
+                          <span className="desk-notify__text">{item.text}</span>
+                          <time>{item.time}</time>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="desk-popover__foot">Session activity · last 12 actions</p>
+                </div>
+              )}
+
+              {overlay === "overview" && (
+                <div className="desk-popover desk-overview" role="dialog" aria-label="Window overview">
+                  <div className="desk-popover__head">
+                    <strong>Windows</strong>
+                    <span className="desk-overview__headmeta">
+                      <span className="desk-overview__count">{openWindowCount} open</span>
+                      <button
+                        type="button"
+                        className="desk-popover__close"
+                        aria-label="Close window overview"
+                        onClick={closeOverlay}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  </div>
+                  <ul className="desk-overview__list">
+                    {WINDOW_ORDER.map((id) => {
+                      const win = windows[id];
+                      const stateLabel = !win.open
+                        ? "Closed"
+                        : win.minimized
+                          ? "Minimized"
+                          : active === id
+                            ? "Active"
+                            : "Open";
+                      return (
+                        <li key={id} className={`desk-overview__item${win.open && !win.minimized ? " is-open" : ""}`}>
+                          <span className="desk-overview__app">
+                            <span className="desk-overview__icon">
+                              <DeskGlyph id={id} size={11} />
+                            </span>
+                            <span>
+                              <strong>{shortWindowTitle(id)}</strong>
+                              <em>{stateLabel}</em>
+                            </span>
+                          </span>
+                          <span className="desk-overview__actions">
+                            <button
+                              type="button"
+                              onClick={() => launchApp(id)}
+                              aria-label={`${win.open ? "Focus" : "Open"} ${shortWindowTitle(id)}`}
+                            >
+                              {win.open ? "Focus" : "Open"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!win.open || win.minimized}
+                              onClick={() => minimizeWindow(id)}
+                              aria-label={`Minimize ${shortWindowTitle(id)}`}
+                            >
+                              –
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!win.open}
+                              onClick={() => closeWindow(id)}
+                              aria-label={`Close ${shortWindowTitle(id)}`}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="desk-overview__foot">
+                    <button
+                      type="button"
+                      className={`desk-overview__showdesk${desktopShown ? " is-on" : ""}`}
+                      aria-pressed={desktopShown}
+                      onClick={toggleShowDesktop}
+                    >
+                      {desktopShown ? "Restore windows" : "Show desktop"}
+                    </button>
+                    <span>Alt+←/→ snap · Alt+↑ max</span>
+                  </div>
+                </div>
+              )}
+
+              {overlay === "search" && (
+                <div className="desk-modal desk-search" role="dialog" aria-modal="true" aria-label="Desktop search">
+                  <div className="desk-search__inputwrap">
+                    <span className="desk-search__glyph">
+                      <DeskGlyph id="search" size={12} />
+                    </span>
+                    <input
+                      ref={searchInputRef}
+                      className="desk-search__input"
+                      autoFocus
+                      value={searchQuery}
+                      placeholder={`Search ${DOCK_APPS.length} desktop apps…`}
+                      spellCheck={false}
+                      autoComplete="off"
+                      aria-label="Search desktop apps"
+                      role="combobox"
+                      aria-expanded="true"
+                      aria-controls="desk-search-results"
+                      aria-autocomplete="list"
+                      aria-activedescendant={selectedSearch ? `desk-search-opt-${selectedSearch.id}` : undefined}
+                      onChange={(event) => {
+                        setSearchQuery(event.target.value);
+                        setSearchIndex(0);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "ArrowDown") {
+                          event.preventDefault();
+                          setSearchIndex((prev) => Math.min(Math.max(0, searchResults.length - 1), prev + 1));
+                        } else if (event.key === "ArrowUp") {
+                          event.preventDefault();
+                          setSearchIndex((prev) => Math.max(0, prev - 1));
+                        } else if (event.key === "Enter") {
+                          event.preventDefault();
+                          if (selectedSearch) launchApp(selectedSearch.id);
+                        }
+                      }}
+                    />
+                  </div>
+                  <div id="desk-search-results" className="desk-search__results" role="listbox" aria-label="Desktop apps">
+                    {searchResults.length === 0 ? (
+                      <p className="desk-search__empty">No apps match “{searchQuery.trim()}”.</p>
+                    ) : (
+                      searchResults.map((item, index) => (
+                        <button
+                          key={item.id}
+                          id={`desk-search-opt-${item.id}`}
+                          type="button"
+                          role="option"
+                          aria-selected={index === clampedSearchIndex}
+                          className={`desk-search__item${index === clampedSearchIndex ? " is-selected" : ""}`}
+                          onMouseEnter={() => setSearchIndex(index)}
+                          onClick={() => launchApp(item.id)}
+                        >
+                          <span className="desk-search__icon">
+                            <DeskGlyph id={item.id} size={12} />
+                          </span>
+                          <span className="desk-search__label">{item.label}</span>
+                          <span className="desk-search__meta">{item.keywords}</span>
+                          {index === clampedSearchIndex && (
+                            <span className="desk-search__enter" aria-hidden="true">
+                              ↵
+                            </span>
+                          )}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                  <div className="desk-search__foot">
+                    <span>
+                      <kbd>↑</kbd>
+                      <kbd>↓</kbd> select
+                    </span>
+                    <span>
+                      <kbd>↵</kbd> open
+                    </span>
+                    <span>
+                      <kbd>Esc</kbd> close
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {overlay === "help" && (
+                <div className="desk-modal desk-help" role="dialog" aria-modal="true" aria-labelledby="desk-help-title">
+                  <div className="desk-modal__head">
+                    <strong id="desk-help-title">Keyboard shortcuts</strong>
+                    <button
+                      type="button"
+                      className="desk-popover__close"
+                      aria-label="Close keyboard shortcuts"
+                      onClick={closeOverlay}
+                      autoFocus
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <dl className="desk-help__list">
+                    <div>
+                      <dt><kbd>F</kbd></dt>
+                      <dd>Toggle desktop fullscreen</dd>
+                    </div>
+                    <div>
+                      <dt><kbd>Esc</kbd></dt>
+                      <dd>Exit fullscreen or close this panel</dd>
+                    </div>
+                    <div>
+                      <dt><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></dt>
+                      <dd>Snap active window left or right</dd>
+                    </div>
+                    <div>
+                      <dt><kbd>Alt</kbd> + <kbd>↑</kbd></dt>
+                      <dd>Maximize active window</dd>
+                    </div>
+                    <div>
+                      <dt><kbd>Alt</kbd> + <kbd>↓</kbd></dt>
+                      <dd>Restore active window</dd>
+                    </div>
+                    <div>
+                      <dt><kbd>Ctrl</kbd> + <kbd>Space</kbd></dt>
+                      <dd>Search desktop apps</dd>
+                    </div>
+                    <div>
+                      <dt><kbd>?</kbd></dt>
+                      <dd>Show this shortcut list</dd>
+                    </div>
+                    <div>
+                      <dt>Double-click</dt>
+                      <dd>Maximize a window title bar</dd>
+                    </div>
+                  </dl>
+                  <p className="desk-modal__foot">The dock launcher also opens app search.</p>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -2460,7 +3418,7 @@ export function DesktopStage({
       </div>
 
       <p className="ext-stage__hint">
-        CLICK THE DOCK OR DESKTOP ICONS · DRAG TITLE BARS · PRESS F OR ⛶ FOR FULLSCREEN
+        DOCK · DRAG TITLE BARS · CTRL+SPACE SEARCH · ALT+ARROWS SNAP · F FULLSCREEN · ? HELP
       </p>
     </section>
   );

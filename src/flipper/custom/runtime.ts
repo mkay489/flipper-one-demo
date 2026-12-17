@@ -11,6 +11,7 @@ import {
   g,
   text,
 } from "../lab/kit";
+import { withToast } from "../toast";
 import type { CustomAppContext, CustomDrawContext, CustomKey } from "./index";
 import { customApp } from "./registry";
 import type { RegisteredCustomApp } from "./registry";
@@ -101,13 +102,7 @@ function applyOutcome(
   now: number,
 ): DemoState | null {
   if (outcome.kind === "error") {
-    return {
-      ...state,
-      toast: {
-        text: `App error: ${outcome.message ?? "unknown error"}`,
-        until: now + 2200,
-      },
-    };
+    return withToast(state, `App error: ${outcome.message ?? "unknown error"}`, now, 2200);
   }
 
   const hasPatch = outcome.kind === "patch" && outcome.patch !== undefined;
@@ -128,13 +123,7 @@ function applyOutcome(
     };
   }
   if (outcome.effects.toast) {
-    next = {
-      ...next,
-      toast: {
-        text: outcome.effects.toast.text,
-        until: now + outcome.effects.toast.ms,
-      },
-    };
+    next = withToast(next, outcome.effects.toast.text, now, outcome.effects.toast.ms);
   }
   if (outcome.effects.modal) {
     next = { ...next, modal: outcome.effects.modal };

@@ -19,6 +19,8 @@ import {
 import type { Assets } from "./assets";
 import {
   BOOT_MS,
+  appFilterLabel,
+  filteredApps,
   networkSignal,
   pressedSlot,
   profileMeta,
@@ -493,6 +495,12 @@ function drawStatusBar(ctx: CanvasRenderingContext2D, s: DemoState): void {
     ctx.fillStyle = g(255);
     ctx.fillRect(82, 5, 3, 3);
   }
+  if (s.settings.dnd) {
+    text(ctx, "DND", 50, 11, "title", 255);
+  }
+  if (s.settings.batterySaver) {
+    text(ctx, "SAVER", 204, 11, "title", 255, "right");
+  }
 
   text(ctx, "87%", 232, 11, "title", 255, "right");
   drawBatteryGlyph(ctx, 235, 3, 16, 8, 0.87, 255);
@@ -680,11 +688,16 @@ function drawHome(ctx: CanvasRenderingContext2D, assets: Assets, s: DemoState): 
     {
       label: "Network",
       icon: "network_animated.png",
-      status: s.system.wifiOn ? "Flipper One" : "off",
+      status: s.system.hotspotOn ? "Hotspot · 2 cl" : s.system.wifiOn ? "Flipper One" : "off",
     },
     { label: "Settings", icon: "settings_animated.png", status: profileMeta(s.activeProfile).short },
     { label: "Power", icon: "power_settings.png", status: "87%" },
     { label: "About", icon: "about.png", status: "demo" },
+    {
+      label: "Quick Settings",
+      icon: "system.png",
+      status: s.settings.dnd ? "DND" : s.settings.batterySaver ? "SAVER" : "quick",
+    },
   ];
   const pressed = (s.pressedKey === "ok" || s.pressedKey === "run") && isPressed(s, s.pressedUntil);
   drawMenu(ctx, assets, rows, s.cursor, { pressed });
@@ -695,11 +708,13 @@ function isPressed(s: DemoState, until: number): boolean {
 }
 
 function drawApps(ctx: CanvasRenderingContext2D, assets: Assets, s: DemoState): void {
-  const list = installedApps(s.removedApps);
+  const list = filteredApps(s);
+  const filter = appFilterLabel(s);
   if (list.length === 0) {
-    drawBreadcrumb(ctx, "< Apps");
-    text(ctx, "No apps installed", 128, 70, "active", C.ink, "center");
-    text(ctx, "Install apps in Desktop Mode", 128, 92, "title", C.dim, "center");
+    const empty = installedApps(s.removedApps).length === 0;
+    drawBreadcrumb(ctx, `< Apps / ${filter}`);
+    text(ctx, empty ? "No apps installed" : "No apps in this category", 128, 68, "active", C.ink, "center");
+    text(ctx, empty ? "Install apps in Desktop Mode" : "VIEW: change filter", 128, 90, "title", C.dim, "center");
     return;
   }
   const rows: MenuRow[] = list.map((app) => ({
@@ -707,8 +722,14 @@ function drawApps(ctx: CanvasRenderingContext2D, assets: Assets, s: DemoState): 
     icon: app.icon,
     status: app.status,
   }));
-  const pressed = (s.pressedKey === "ok" || s.pressedKey === "run") && isPressed(s, s.pressedUntil);
-  drawMenu(ctx, assets, rows, Math.min(s.cursor, list.length - 1), { breadcrumb: "< Apps", pressed });
+  const pressed =
+    (s.pressedKey === "ok" ||
+      s.pressedKey === "run" ||
+      s.pressedKey === "view" ||
+      s.pressedKey === "left" ||
+      s.pressedKey === "right") &&
+    isPressed(s, s.pressedUntil);
+  drawMenu(ctx, assets, rows, Math.min(s.cursor, list.length - 1), { breadcrumb: `< Apps / ${filter}`, pressed });
 }
 
 function drawNetwork(ctx: CanvasRenderingContext2D, assets: Assets, s: DemoState): void {
@@ -716,7 +737,7 @@ function drawNetwork(ctx: CanvasRenderingContext2D, assets: Assets, s: DemoState
     { label: "Wi-Fi", icon: "wifi.png", status: s.system.wifiOn ? "Flipper One" : "off" },
     { label: "Ethernet", icon: "ethernet.png", status: "ETH0 up" },
     { label: "5G Modem", icon: "modem_5g.png", status: s.system.dataOn ? "4/6" : "off" },
-    { label: "Routing", icon: "router.png", status: s.system.mode },
+    { label: "Routing", icon: "router.png", status: s.system.hotspotOn ? `${s.system.mode} · AP` : s.system.mode },
     { label: "Disk", icon: "sdcard.png", status: "53%" },
   ];
   const pressed = (s.pressedKey === "ok" || s.pressedKey === "run") && isPressed(s, s.pressedUntil);
@@ -829,10 +850,47 @@ function drawRouting(ctx: CanvasRenderingContext2D, assets: Assets, s: DemoState
     { label: "DNS", icon: "desktop.png", status: "1.1.1.1" },
     { label: "IPv6", icon: "system.png", status: s.system.ipv6 ? "< On >" : "< Off >" },
     { label: "Table", icon: "folder.png", status: "main" },
+    { label: "Hotspot", icon: "wifi_100.png", status: s.system.hotspotOn ? "On · 2 cl" : "Off" },
+    { label: "VPN", icon: "ethernet.png", status: s.system.vpnOn ? "On" : "Off" },
+    { label: "Firewall", icon: "system_info.png", status: s.system.firewallOn ? "On" : "Off" },
   ];
   drawMenu(ctx, assets, rows, s.cursor, {
     breadcrumb: "< Network > Routing",
-    pressed: (s.pressedKey === "ok" || s.pressedKey === "run") && isPressed(s, s.pressedUntil),
+    pressed:
+      (s.pressedKey === "ok" ||
+        s.pressedKey === "run" ||
+        s.pressedKey === "left" ||
+        s.pressedKey === "right") &&
+      isPressed(s, s.pressedUntil),
+  });
+}
+
+function drawQuickSettings(ctx: CanvasRenderingContext2D, assets: Assets, s: DemoState): void {
+  const { settings, system } = s;
+  const rows: MenuRow[] = [
+    { label: "Wi-Fi", icon: "wifi.png", status: system.wifiOn ? "On" : "Off" },
+    { label: "Mobile data", icon: "modem_5g.png", status: system.dataOn ? "On" : "Off" },
+    { label: "IPv6", icon: "network_animated.png", status: system.ipv6 ? "On" : "Off" },
+    { label: "NAT", icon: "router.png", status: system.nat ? "On" : "Off" },
+    { label: "Hotspot", icon: "wifi_100.png", status: system.hotspotOn ? "On · 2 cl" : "Off" },
+    { label: "VPN", icon: "ethernet.png", status: system.vpnOn ? "On" : "Off" },
+    { label: "Firewall", icon: "system_info.png", status: system.firewallOn ? "On" : "Off" },
+    { label: "Do Not Disturb", icon: "about.png", status: settings.dnd ? "On" : "Off" },
+    { label: "Battery saver", icon: "battery_vertical.png", status: settings.batterySaver ? "On" : "Off" },
+    { label: "Sound", icon: "media.png", status: settings.sound ? "On" : "Off" },
+    { label: "Haptics", icon: "info_icon.png", status: settings.haptics ? "On" : "Off" },
+    { label: "Backlight", icon: "settings_animated.png", status: `${settings.backlight}%` },
+    { label: "Notifications", icon: "desktop.png", status: String(s.notifications.length) },
+  ];
+  drawMenu(ctx, assets, rows, s.cursor, {
+    breadcrumb: "< Home > Quick Settings",
+    pressed:
+      (s.pressedKey === "ok" ||
+        s.pressedKey === "run" ||
+        s.pressedKey === "edit" ||
+        s.pressedKey === "left" ||
+        s.pressedKey === "right") &&
+      isPressed(s, s.pressedUntil),
   });
 }
 
@@ -1955,6 +2013,7 @@ function drawScreen(ctx: CanvasRenderingContext2D, s: DemoState, now: number, as
 
   const route: Screen = s.route;
   if (route.name === "home") drawHome(ctx, assets, s);
+  else if (route.name === "quick-settings") drawQuickSettings(ctx, assets, s);
   else if (route.name === "apps") drawApps(ctx, assets, s);
   else if (route.name === "network") drawNetwork(ctx, assets, s);
   else if (route.name === "wifi-settings") drawWifiSettings(ctx, assets, s);

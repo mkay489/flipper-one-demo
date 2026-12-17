@@ -228,9 +228,10 @@ export function Guide(): ReactElement {
               <div>
                 <strong>Power Meter &amp; Router</strong>
                 <p>
-                  Tap POWER for the power menu and open Power Meter (three pages,
-                  five load scenarios, USB-PD). Boot the Router profile for a
-                  multi-WAN dashboard with failover, clients, VPN and firewall.
+                  Tap POWER for the power menu and open Power Meter (four pages,
+                  five load scenarios, history/peak hold, USB-PD). Boot the Router
+                  profile for a multi-WAN dashboard with failover, clients, VPN,
+                  firewall, QoS and DHCP leases.
                 </p>
               </div>
             </li>

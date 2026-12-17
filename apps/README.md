@@ -4,12 +4,28 @@ Every folder in `/apps` that contains an `app.ts` file is a custom app. The
 build finds it automatically — there is no list to edit. Apps you add here
 appear in the demo on the handheld like any built-in app.
 
+- The repository ships 50 new working panel apps plus `apps/example-counter/`
+  (51 loaded apps; 86 apps total with the 35 built-in apps).
 - `apps/example-counter/` is a small working example and is loaded by default.
 - `apps/_template/` is a starter you can copy. Folders that start with `_` or
   `.` are ignored by the loader.
 - Custom apps are **simulations only**. They draw on the 256×144 panel and
   use mock data. They must not call the network, run shell commands or touch
   real radios, USB devices or other hardware.
+
+## Shipped apps
+
+These 50 apps are normal custom apps in this folder and can be copied as
+starting points. They reuse the built-in icon set and contain no third-party
+assets or network calls.
+
+| Category | Apps |
+| --- | --- |
+| Productivity & time | `pomodoro-timer`, `unit-converter`, `tip-calculator`, `stopwatch`, `countdown-timer`, `world-clock`, `habit-tracker`, `water-tracker`, `grocery-list`, `budget-planner`, `packing-list`, `expense-log` |
+| Utilities & reference | `random-picker`, `dice-roller`, `coin-flipper`, `password-forge`, `qr-sketch`, `palette-lab`, `binary-clock`, `hex-viewer`, `resistor-code`, `subnet-calc`, `logic-gates`, `periodic-table`, `planet-guide` |
+| Science, outdoors & health | `star-map`, `moon-phase`, `tide-table`, `weather-station`, `compass-rose`, `pedometer`, `pulse-coach`, `sleep-log`, `caffeine-log` |
+| Kitchen, home & hobbies | `recipe-cards`, `brew-timer`, `tea-steep`, `plant-care`, `aquarium-monitor`, `guitar-tuner`, `chord-library`, `drum-sequencer` |
+| Creative & games | `metronome`, `morse-trainer`, `pixel-paint`, `ascii-banner`, `memory-grid`, `tic-tac-toe`, `lights-out`, `snake-panel` |
 
 ## Quick start
 

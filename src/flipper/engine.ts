@@ -15,6 +15,7 @@ import {
   WIFI_NETWORKS,
   installedApps,
 } from "./data";
+import type { AppMeta } from "./data";
 import type {
   AppId,
   AppStates,
@@ -28,6 +29,7 @@ import type {
   Settings,
 } from "./types";
 import { routeKey } from "./types";
+import { withToast } from "./toast";
 import { applyTvAction, createTvState, tickTv } from "./tv";
 import {
   isLabApp,
@@ -74,10 +76,94 @@ export function profileMeta(id: OSProfileId) {
 const BACKLIGHT_STEPS = [30, 50, 70, 85, 100];
 const AUTOLOCK_STEPS = [15, 30, 60, 120, 300];
 
+function nearestBacklightIndex(value: number): number {
+  let best = 0;
+  for (let i = 1; i < BACKLIGHT_STEPS.length; i += 1) {
+    if (Math.abs(BACKLIGHT_STEPS[i] - value) < Math.abs(BACKLIGHT_STEPS[best] - value)) best = i;
+  }
+  return best;
+}
+
+/** Shared backlight step table for Settings and Quick Settings. */
+function stepBacklight(current: number, direction: number): number {
+  const index = nearestBacklightIndex(current);
+  return BACKLIGHT_STEPS[(index + direction + BACKLIGHT_STEPS.length) % BACKLIGHT_STEPS.length];
+}
+
+export const APP_FILTER_LABELS = ["All", "Network", "Media", "System", "Tools", "Games", "Custom Apps"] as const;
+
+/** Topic bucket used by the Apps category filter. Custom apps also match the separate Custom Apps filter. */
+export function appCategory(app: AppMeta): number {
+  if (isCustomApp(app.id)) {
+    const hay = `${app.id.slice("custom:".length)} ${app.name} ${app.description}`.toLowerCase();
+    if (/(game|tic[- ]?tac|lights[- ]?out|memory|snake|dice|coin|puzzle|maze|sudoku|chess|pong|breakout|random|picker)/.test(hay)) return 5;
+    if (/(wifi|wi-fi|network|subnet|mesh|lora|radio|signal|ping|dns|packet|scanner|\brf\b|fpv)/.test(hay)) return 1;
+    if (/(paint|ascii|palette|drum|guitar|chord|metronome|morse|tuner|qr|pixel|synth|music|video|photo|audio|art|banner|sketch)/.test(hay)) return 2;
+    if (/(timer|stopwatch|clock|calendar|alarm|sleep|pulse|pedometer|water|caffeine|weather|compass|star|moon|tide|planet|aquarium|plant|thermo|habit|sun)/.test(hay)) return 3;
+    if (/(converter|calculator|budget|expense|planner|forge|viewer|resistor|logic|periodic|recipe|packing|grocery|tip|password|hex|code|scope|pad|board|table|care|brew|tea)/.test(hay)) return 4;
+    return 6;
+  }
+  switch (app.id) {
+    case "fpv":
+    case "radiodet":
+    case "wifi":
+    case "camdetect":
+    case "wifisec":
+    case "netscan":
+    case "ping":
+    case "speedtest":
+    case "browser":
+    case "modem":
+      return 1;
+    case "mediabox":
+    case "radio":
+    case "videoplayer":
+    case "screenrec":
+    case "voicerec":
+      return 2;
+    case "sysmon":
+    case "uptime":
+    case "thermals":
+      return 3;
+    case "doom":
+      return 5;
+    default:
+      return 4;
+  }
+}
+
+export function filteredApps(state: DemoState): AppMeta[] {
+  const filter = Math.max(0, Math.min(APP_FILTER_LABELS.length - 1, state.appFilter));
+  const list = installedApps(state.removedApps);
+  if (filter === 0) return list;
+  if (filter === 6) return list.filter((app) => isCustomApp(app.id));
+  return list.filter((app) => appCategory(app) === filter);
+}
+
+export function appFilterLabel(state: DemoState): string {
+  const filter = Math.max(0, Math.min(APP_FILTER_LABELS.length - 1, state.appFilter));
+  return APP_FILTER_LABELS[filter];
+}
+
 export function createBuiltinStates(): BuiltinStates {
   return {
-    powerMeter: { page: 0, scenario: 0, charger: false, cursor: 0 },
-    router: { page: 0, cursor: 0, vpn: true, failover: true, firewall: true },
+    powerMeter: {
+      page: 0,
+      scenario: 0,
+      charger: false,
+      cursor: 0,
+      history: [],
+      peak: 0,
+      lastSampleAt: 0,
+    },
+    router: {
+      page: 0,
+      cursor: 0,
+      failover: true,
+      qos: [1, 2, 1, 2, 1, 0],
+      // CLIENTS seed: thinkpad, phone, camera, nas, tv, iot (nas is static).
+      leases: [0, 0, 0, 1, 0, 0],
+    },
   };
 }
 
@@ -164,6 +250,9 @@ export function createInitialState(now: number): DemoState {
       haptics: true,
       autolock: 30,
       clock24: true,
+      dnd: false,
+      batterySaver: false,
+      saverPrevBacklight: 70,
     },
     system: {
       wifiOn: true,
@@ -172,8 +261,13 @@ export function createInitialState(now: number): DemoState {
       mode: "NAT",
       dataOn: true,
       antenna: 0,
+      hotspotOn: false,
+      vpnOn: true,
+      firewallOn: true,
     },
     toast: null,
+    notifications: [],
+    appFilter: 0,
     pressedKey: null,
     pressedUntil: 0,
     ptt: false,
@@ -187,9 +281,11 @@ export function switcherItems(state: DemoState): Array<"home" | AppId> {
 export function rowCount(screen: Screen, state?: DemoState): number {
   switch (screen.name) {
     case "home":
-      return 5;
+      return 6;
+    case "quick-settings":
+      return 13;
     case "apps":
-      return state ? installedApps(state.removedApps).length : APPS.length;
+      return state ? filteredApps(state).length : APPS.length;
     case "network":
       return 5;
     case "wifi-settings":
@@ -197,7 +293,7 @@ export function rowCount(screen: Screen, state?: DemoState): number {
     case "ethernet":
       return 3;
     case "routing":
-      return 5;
+      return 8;
     case "settings":
       return 6;
     case "power":
@@ -276,15 +372,17 @@ export function softLabels(state: DemoState): string[] {
   switch (route.name) {
     case "home":
       return ["", "Demo", "Power", "Info", "Open"];
+    case "quick-settings":
+      return ["Back", "Info", "Power", "Toggle", "Toggle"];
     case "apps":
-      return ["Back", "Info", "Power", "", "Run"];
+      return ["Back", "Filter", "Power", "Info", "Run"];
     case "network":
     case "wifi-settings":
       return ["Back", "Info", "Power", "", "Open"];
     case "ethernet":
       return ["Back", "Info", "Power", "", "Details"];
     case "routing":
-      return ["Back", "Info", "Power", "", "Toggle"];
+      return ["Back", "Info", "Power", "Toggle", "Toggle"];
     case "disk":
       return ["Back", "Parts", "Power", "", ""];
     case "battery":
@@ -313,6 +411,7 @@ export function screenTitle(state: DemoState): string {
   }
   const titles: Record<Exclude<Screen["name"], "app">, string> = {
     home: "Home",
+    "quick-settings": "Quick Settings",
     apps: "Apps",
     network: "Network",
     "wifi-settings": "Wi-Fi",
@@ -332,10 +431,6 @@ export function screenTitle(state: DemoState): string {
 export function uptimeMs(state: DemoState, now: number): number {
   const u = state.apps.uptime;
   return u.paused ? u.accumulatedMs : u.accumulatedMs + Math.max(0, now - u.runningSince);
-}
-
-function withToast(state: DemoState, text: string, now: number, ms = 1400): DemoState {
-  return { ...state, toast: { text, until: now + ms } };
 }
 
 function withModal(state: DemoState, modal: Modal): DemoState {
@@ -416,9 +511,14 @@ function openApp(state: DemoState, app: AppId, now: number): DemoState {
 function appInfo(state: DemoState): DemoState {
   const route = state.route;
   if (route.name !== "apps") return state;
-  const list = installedApps(state.removedApps);
+  const list = filteredApps(state);
   const app = list[Math.min(state.cursor, Math.max(0, list.length - 1))];
-  if (!app) return state;
+  if (!app) {
+    return withModal(state, {
+      title: "Apps",
+      lines: ["No apps in this category.", "Press VIEW to change the filter."],
+    });
+  }
   return withModal(state, {
     title: app.name,
     lines: [
@@ -515,8 +615,8 @@ function cycleSetting(state: DemoState, index: number, direction: number, now: n
   let message = "";
   switch (index) {
     case 0: {
-      const i = BACKLIGHT_STEPS.indexOf(s.backlight);
-      const value = BACKLIGHT_STEPS[(Math.max(0, i) + direction + BACKLIGHT_STEPS.length) % BACKLIGHT_STEPS.length];
+      if (s.batterySaver) return withToast(state, "Battery saver caps backlight 30%", now, 1100);
+      const value = stepBacklight(s.backlight, direction);
       next = { ...s, backlight: value };
       message = `Backlight ${value}%`;
       break;
@@ -542,6 +642,200 @@ function cycleSetting(state: DemoState, index: number, direction: number, now: n
       break;
   }
   return withToast({ ...state, settings: next }, message, now);
+}
+
+// ---------------------------------------------------------------------------
+// Quick Settings, routing toggles, Apps filter and notification history
+// ---------------------------------------------------------------------------
+
+function toggleDnd(state: DemoState, now: number): DemoState {
+  const dnd = !state.settings.dnd;
+  const settings = { ...state.settings, dnd };
+  const base = { ...state, settings };
+  if (dnd) {
+    // Confirmation is generated before DND turns on so the user sees it once.
+    const confirmed = withToast(state, "Do Not Disturb on", now, 1100);
+    return { ...confirmed, settings };
+  }
+  return withToast(base, "Do Not Disturb off", now, 1100);
+}
+
+function toggleBatterySaver(state: DemoState, now: number): DemoState {
+  const s = state.settings;
+  const batterySaver = !s.batterySaver;
+  let backlight = s.backlight;
+  let saverPrevBacklight = s.saverPrevBacklight;
+  if (batterySaver) {
+    if (s.backlight > 30) saverPrevBacklight = s.backlight;
+    backlight = Math.min(s.backlight, 30);
+  } else {
+    backlight = Math.max(30, Math.min(100, s.saverPrevBacklight));
+  }
+  const settings = { ...s, batterySaver, backlight, saverPrevBacklight };
+  return withToast(
+    { ...state, settings },
+    batterySaver ? "Battery saver on · backlight 30%" : `Battery saver off · backlight ${backlight}%`,
+    now,
+    1250,
+  );
+}
+
+function toggleHotspot(state: DemoState, now: number): DemoState {
+  const hotspotOn = !state.system.hotspotOn;
+  return withToast(
+    { ...state, system: { ...state.system, hotspotOn } },
+    hotspotOn ? "Hotspot on · Lab Net · 2 clients" : "Hotspot off",
+    now,
+    1150,
+  );
+}
+
+function toggleVpn(state: DemoState, now: number): DemoState {
+  const vpnOn = !state.system.vpnOn;
+  return withToast(
+    { ...state, system: { ...state.system, vpnOn } },
+    vpnOn ? "VPN on · WireGuard 10.7.0.2" : "VPN off · direct route",
+    now,
+    1150,
+  );
+}
+
+function toggleFirewall(state: DemoState, now: number): DemoState {
+  const firewallOn = !state.system.firewallOn;
+  return withToast(
+    { ...state, system: { ...state.system, firewallOn } },
+    firewallOn ? "Firewall on · default drop" : "Firewall off · rules bypassed",
+    now,
+    1150,
+  );
+}
+
+function notificationModal(state: DemoState): DemoState {
+  if (state.notifications.length === 0) {
+    return withModal(state, {
+      title: "Notifications",
+      lines: ["No notifications yet.", "Toasts and system alerts appear here."],
+    });
+  }
+  const clock = (at: number) => {
+    const date = new Date(at);
+    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  };
+  const recent = state.notifications.slice(-5);
+  const lines = recent.map((entry) => `${clock(entry.at)} ${entry.text}`);
+  const older = state.notifications.length - recent.length;
+  if (older > 0) lines.push(`+${older} older in history`);
+  return withModal(state, { title: "Notifications", lines });
+}
+
+function quickSettingsHelp(state: DemoState): DemoState {
+  return withModal(state, {
+    title: "Quick Settings",
+    lines: [
+      "UP/DOWN: select a row",
+      "OK/RUN/EDIT: toggle the row",
+      "LEFT/RIGHT: backlight 30..100%",
+      "DND hides toasts but keeps history",
+      "Battery saver caps backlight at 30%",
+      "Hotspot, VPN and firewall apply live",
+    ],
+  });
+}
+
+function toggleQuickItem(state: DemoState, index: number, now: number): DemoState {
+  switch (index) {
+    case 0:
+      return toggleWifi(state, now);
+    case 1: {
+      const dataOn = !state.system.dataOn;
+      return withToast({ ...state, system: { ...state.system, dataOn } }, `Mobile data ${dataOn ? "on" : "off"}`, now);
+    }
+    case 2: {
+      const ipv6 = !state.system.ipv6;
+      return withToast({ ...state, system: { ...state.system, ipv6 } }, `IPv6 ${ipv6 ? "on" : "off"}`, now);
+    }
+    case 3: {
+      const nat = !state.system.nat;
+      const mode = nat ? "NAT" : "BRIDGE";
+      return withToast(
+        { ...state, system: { ...state.system, nat, mode } },
+        `NAT ${nat ? "on" : "off"} · Mode ${mode}`,
+        now,
+      );
+    }
+    case 4:
+      return toggleHotspot(state, now);
+    case 5:
+      return toggleVpn(state, now);
+    case 6:
+      return toggleFirewall(state, now);
+    case 7:
+      return toggleDnd(state, now);
+    case 8:
+      return toggleBatterySaver(state, now);
+    case 9: {
+      const sound = !state.settings.sound;
+      return withToast({ ...state, settings: { ...state.settings, sound } }, `Sound ${sound ? "on" : "off"}`, now);
+    }
+    case 10: {
+      const haptics = !state.settings.haptics;
+      return withToast({ ...state, settings: { ...state.settings, haptics } }, `Haptics ${haptics ? "on" : "off"}`, now);
+    }
+    case 11:
+      return withToast(state, "Backlight: use LEFT/RIGHT", now, 950);
+    case 12:
+      return notificationModal(state);
+    default:
+      return state;
+  }
+}
+
+function adjustQuickBacklight(state: DemoState, direction: -1 | 1, now: number): DemoState {
+  if (state.settings.batterySaver) {
+    return direction > 0 ? withToast(state, "Battery saver caps backlight 30%", now, 1100) : state;
+  }
+  const current = state.settings.backlight;
+  const backlight = stepBacklight(current, direction);
+  if (backlight === current) return state;
+  return withToast({ ...state, settings: { ...state.settings, backlight } }, `Backlight ${backlight}%`, now, 900);
+}
+
+function cycleAppsFilter(state: DemoState, direction: 1 | -1, now: number): DemoState {
+  const total = APP_FILTER_LABELS.length;
+  const current = Math.max(0, Math.min(total - 1, state.appFilter));
+  const appFilter = (current + direction + total) % total;
+  const list = filteredApps({ ...state, appFilter });
+  return withToast(
+    { ...state, appFilter, cursor: 0 },
+    `Apps: ${APP_FILTER_LABELS[appFilter]} (${list.length})`,
+    now,
+    1100,
+  );
+}
+
+function toggleRoutingRow(state: DemoState, index: number, now: number): DemoState {
+  switch (index) {
+    case 0: {
+      const mode = state.system.mode === "NAT" ? "BRIDGE" : "NAT";
+      return withToast(
+        { ...state, system: { ...state.system, mode, nat: mode === "NAT" } },
+        `Mode ${mode}`,
+        now,
+      );
+    }
+    case 3: {
+      const ipv6 = !state.system.ipv6;
+      return withToast({ ...state, system: { ...state.system, ipv6 } }, `IPv6 ${ipv6 ? "on" : "off"}`, now);
+    }
+    case 5:
+      return toggleHotspot(state, now);
+    case 6:
+      return toggleVpn(state, now);
+    case 7:
+      return toggleFirewall(state, now);
+    default:
+      return withToast(state, "Read-only field", now, 900);
+  }
 }
 
 function profileIndex(id: OSProfileId): number {
@@ -783,14 +1077,30 @@ function handleSoft(state: DemoState, slot: number, now: number): DemoState {
           2: { title: "Settings", lines: ["Backlight, sound, haptics,", "auto-lock and clock are", "applied live in the demo."] },
           3: { title: "Power", lines: ["Battery 87% · 3.9 W", "Hold POWER for 1 second", "to switch off or open", "the OS boot menu."] },
           4: { title: "About", lines: ["Flipper One Demo study.", "Handheld OS 0.1 / OpenUI.", "RK3576 · RP2350B.", "256×144 greyscale LCD."] },
+          5: {
+            title: "Quick Settings",
+            lines: [
+              "Wi-Fi, data, IPv6, NAT,",
+              "hotspot, VPN, firewall, DND,",
+              "battery saver, sound, haptics,",
+              "backlight and notifications.",
+            ],
+          },
         };
         return withModal(state, info[state.cursor]);
       }
       if (slot === 4) return primaryAction(state, now);
       return state;
     }
+    case "quick-settings": {
+      if (slot === 1) return quickSettingsHelp(state);
+      if (slot === 3) return toggleQuickItem(state, state.cursor, now);
+      if (slot === 4) return primaryAction(state, now);
+      return state;
+    }
     case "apps": {
-      if (slot === 1) return appInfo(state);
+      if (slot === 1) return cycleAppsFilter(state, 1, now);
+      if (slot === 3) return appInfo(state);
       if (slot === 4) return primaryAction(state, now);
       return state;
     }
@@ -849,10 +1159,17 @@ function handleSoft(state: DemoState, slot: number, now: number): DemoState {
       if (slot === 1) {
         return withModal(state, {
           title: "Routing",
-          lines: [`Mode: ${state.system.mode}`, "Gateway: 192.168.1.1", "DNS: 1.1.1.1", `IPv6: ${state.system.ipv6 ? "on" : "off"}`, "Table: main"],
+          lines: [
+            `Mode: ${state.system.mode} · NAT ${state.system.nat ? "on" : "off"}`,
+            "Gateway: 192.168.1.1 · DNS 1.1.1.1",
+            `IPv6: ${state.system.ipv6 ? "on" : "off"} · Table: main`,
+            `Hotspot: ${state.system.hotspotOn ? "Lab Net · 2 clients" : "off"}`,
+            `VPN: ${state.system.vpnOn ? "WireGuard on · 10.7.0.2" : "off"}`,
+            `Firewall: ${state.system.firewallOn ? "on · default drop" : "off"}`,
+          ],
         });
       }
-      if (slot === 4) return primaryAction(state, now);
+      if (slot === 3 || slot === 4) return primaryAction(state, now);
       return state;
     }
     case "disk":
@@ -1073,13 +1390,17 @@ function primaryAction(state: DemoState, now: number): DemoState {
         { name: "settings" },
         { name: "power" },
         { name: "about" },
+        { name: "quick-settings" },
       ];
-      return navigate(state, routes[state.cursor]);
+      const target = routes[state.cursor];
+      return target ? navigate(state, target) : state;
     }
+    case "quick-settings":
+      return toggleQuickItem(state, state.cursor, now);
     case "apps": {
-      const list = installedApps(state.removedApps);
+      const list = filteredApps(state);
       const app = list[Math.min(state.cursor, Math.max(0, list.length - 1))];
-      return app ? openApp(state, app.id, now) : state;
+      return app ? openApp(state, app.id, now) : withToast(state, "No apps in this category", now, 900);
     }
     case "network": {
       switch (state.cursor) {
@@ -1143,10 +1464,8 @@ function primaryAction(state: DemoState, now: number): DemoState {
               ],
       });
     }
-    case "routing": {
-      if (state.cursor === 0 || state.cursor === 3) return adjustRouting(state, state.cursor, now);
-      return withToast(state, "Read-only field", now, 900);
-    }
+    case "routing":
+      return toggleRoutingRow(state, state.cursor, now);
     case "disk":
       return withModal(state, {
         title: "Partitions",
@@ -1367,18 +1686,6 @@ function primaryAction(state: DemoState, now: number): DemoState {
   }
 }
 
-function adjustRouting(state: DemoState, index: number, now: number): DemoState {
-  if (index === 0) {
-    const mode = state.system.mode === "NAT" ? "BRIDGE" : "NAT";
-    return withToast({ ...state, system: { ...state.system, mode } }, `Mode ${mode}`, now);
-  }
-  if (index === 3) {
-    const ipv6 = !state.system.ipv6;
-    return withToast({ ...state, system: { ...state.system, ipv6 } }, `IPv6 ${ipv6 ? "on" : "off"}`, now);
-  }
-  return state;
-}
-
 export function networkSignal(index: number, scanRound: number): number {
   const network = WIFI_NETWORKS[index];
   const drift = ((scanRound * 17 + index * 9) % 9) - 4;
@@ -1425,10 +1732,12 @@ function adjustLeftRight(state: DemoState, direction: -1 | 1, now: number): Demo
     if (state.cursor === 5) return state;
     return cycleSetting(state, state.cursor, direction, now);
   }
-  if (route.name === "routing") {
-    if (state.cursor === 0 || state.cursor === 3) return adjustRouting(state, state.cursor, now);
+  if (route.name === "quick-settings") {
+    if (state.cursor === 11) return adjustQuickBacklight(state, direction, now);
     return state;
   }
+  if (route.name === "apps") return cycleAppsFilter(state, direction, now);
+  if (route.name === "routing") return toggleRoutingRow(state, state.cursor, now);
   if (route.name === "wifi-settings" && state.cursor === 0) return toggleWifi(state, now);
   if (route.name === "app") {
     if (route.app === "modem") {
@@ -1814,10 +2123,14 @@ export function demoReducer(state: DemoState, action: DemoAction): DemoState {
           openApps,
           switcher: { open: false, index: 0 },
           modal: null,
-          toast: booted === "router" ? { text: "Router profile · NAT ready", until: now + 1800 } : booted === "nogfx" ? { text: "No Graphics · video off", until: now + 1600 } : null,
+          notifications: [],
+          appFilter: 0,
+          toast: null,
           pressedKey: null,
           pressedUntil: 0,
         };
+        if (booted === "router") next = withToast(next, "Router profile · NAT ready", now, 1800);
+        else if (booted === "nogfx") next = withToast(next, "No Graphics · video off", now, 1600);
         if (route.name === "router") {
           next = builtinModule.onOpen?.(next, "router", now) ?? next;
         }

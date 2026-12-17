@@ -60,7 +60,8 @@ by its authors.
 
 - Simulation engine, panel paint kit, app logic, TV renderer, desktop window
   manager, procedural scenes, copy, architecture and documentation were
-  written for Flipper One Demo (MIT).
+  written for Flipper One Demo (MIT). The 50 shipped `/apps` panel apps and the
+  25 feature additions are original TypeScript code for this project (MIT).
 
 ## Attribution obligations when redistributing
 

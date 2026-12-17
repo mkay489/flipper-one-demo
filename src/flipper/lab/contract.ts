@@ -1,4 +1,5 @@
 import type { DemoState, LabAppId, LabAppState, Modal } from "../types";
+import { withToast } from "../toast";
 
 /**
  * Contract implemented by every lab-app module.
@@ -42,7 +43,7 @@ export function patchLab(state: DemoState, app: LabAppId, patch: Partial<LabAppS
 }
 
 export function labToast(state: DemoState, text: string, now: number, ms = 1200): DemoState {
-  return { ...state, toast: { text, until: now + ms } };
+  return withToast(state, text, now, ms);
 }
 
 export function labModal(state: DemoState, title: string, lines: string[]): DemoState {

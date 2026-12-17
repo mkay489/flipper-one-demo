@@ -64,20 +64,20 @@ and software were still pre-production.
 | Atomic updates / shareable user profiles | Planned | Planned | Not simulated. |
 | OpenUI panel framework (original pixel UI) | Official | Full | Original pixel UI rendered on canvas with the licensed pixel fonts. |
 | Browser remote control (`:8899`) | Official/demonstrated | Partial | The whole browser demo is the remote-like surface. |
-| Power Meter (whole-system wattmeter) | Official/demonstrated | Full | Dedicated screen with 3 pages, 5 scenarios, charger and USB-PD readouts. |
+| Power Meter (whole-system wattmeter) | Official/demonstrated | Full | Dedicated screen with 4 pages (overview, rails, chips, history/peak), 5 scenarios, charger and USB-PD readouts. |
 | 5G Modem built-in app (ModemManager, antenna metrics, SIM/eSIM) | Official prototype | Full | App under Network/Apps. |
 | Operation modes: off, MCU/power bank, boot menu, Linux | Official | Full | Off, MCU/power-bank, boot menu and Linux are interactive. |
 | MCU A/B firmware slots and rollback | Official | Info | Described in build docs; not interactive. |
-| Desktop Mode over USB-C DisplayPort | Official | Full | Dark/orange desktop with the official Flipper splash logo bottom right, full-width dock with logo launcher glyph, log terminal and teal system monitor open at boot; fullscreen via button/F, Esc exits. Includes files, browser, notes, settings, software manager and MPV. |
+| Desktop Mode over USB-C DisplayPort | Official | Full | Dark/orange desktop with the official Flipper splash logo bottom right, full-width dock with logo launcher glyph, log terminal and teal system monitor open at boot; fullscreen via button/F, Esc exits. Includes files, browser, notes with export, settings, software manager with search/filter, MPV with speed/loop/seek, window snapping, app search, calendar popover, notification center, window overview and shortcut help. |
 
 ## 3. Network and security features
 
 | Capability | Public status | In Flipper One Demo | Notes |
 | --- | --- | --- | --- |
-| Classic Wi-Fi router (ETH0 WAN, AP + ETH1 + USB LAN, DHCP, iperf3) | Official/demonstrated | Full | Router profile dashboard with 4 pages; no live traffic. |
-| Multi-WAN (up to 5 uplinks), failover, load balancing, firewall | Official target | Full | Router dashboard pages for multi-WAN, failover, clients, VPN and firewall. |
+| Classic Wi-Fi router (ETH0 WAN, AP + ETH1 + USB LAN, DHCP, iperf3) | Official/demonstrated | Full | Router profile dashboard with 6 pages (overview, clients, VPN, firewall, QoS, DHCP leases); no live traffic. |
+| Multi-WAN (up to 5 uplinks), failover, load balancing, firewall | Official target | Full | Router dashboard pages for multi-WAN, failover, clients, VPN, firewall, QoS priorities and DHCP lease reservations. |
 | Concurrent STA+AP / dual-band | Demonstrated (single-channel; 6 GHz failed) | Info | Not a separate flow. |
-| VPN gateway (WireGuard, IKEv2, OpenVPN, leak-proof mode) | Official design | Partial | VPN page and routing readouts; no real tunnel. |
+| VPN gateway (WireGuard, IKEv2, OpenVPN, leak-proof mode) | Official design | Partial | VPN page, routing toggle and Quick Settings toggle; no real tunnel. |
 | Ethernet transparent inline sniffer / PCAP / Wireshark mirror | Official design | Partial | Network Scanner passive log and USB Ethernet card. |
 | Passive/active LAN discovery (ARP/ND, DHCP, VLAN, services) | Official design | Partial | Network Scanner host list, details, passive monitor. |
 | USB Wi-Fi/Ethernet adapter with MAC proxying | Official design | Info | Described, not interactive. |
@@ -97,7 +97,7 @@ and software were still pre-production.
 | Radio Detector app | Official catalog | Full | Band survey with spectrum and carrier list. |
 | Wideband SDR 24–1700 MHz add-on | Planned, spec unfinalised | Partial | Expansion Bay view only. |
 | Internet radio, Video Player, Screen Recorder, Voice Recorder | Official catalog | Full | All media is procedurally generated; no audio/video files or real capture. |
-| TV Media Box profile with Kodi + CEC | Official/demonstrated | Full | Original Kodi-style canvas UI, player, slideshow, visualizer, settings. |
+| TV Media Box profile with Kodi + CEC | Official/demonstrated | Full | Original Kodi-style canvas UI, player, slideshow, visualizer, 9-row settings, sleep timer, subtitles, audio-track selector and per-video resume progress. |
 | Hardware video decode (H.264) | Official/demonstrated | Partial | Video Player simulates playback and hardware path. |
 
 ## 5. Published app catalog (29 apps)
@@ -149,9 +149,10 @@ browser demo runs TypeScript/Canvas simulations, not those runtimes.
 | 5G Modem | Built-in app | Full | Signal, antenna, data, SIM/eSIM views. |
 | Expansion Bay | Original lab | Full | M.2/GPIO modules: 5G, LoRa, GNSS, SDR, camera, walkie-talkie, NVMe, NPU, Power Bank. |
 
-**Total: 35 built-in interactive apps** (29 catalog + 6 built-in/expansion),
-plus any custom apps added under [`apps/`](../apps/README.md) (one folder per
-app with `app.ts`, discovered automatically at build time).
+**Total: 86 interactive apps** — 35 built-in apps (29 catalog + 6
+built-in/expansion), 50 new shipped `/apps` apps and the `example-counter`
+example. Every app under [`apps/`](../apps/README.md) is a normal custom app
+(one folder per app with `app.ts`, discovered automatically at build time).
 
 ## 6. Expansion modules (Expansion Bay)
 
@@ -167,7 +168,52 @@ app with `app.ts`, discovered automatically at build time).
 | Power Bank module | Official/demonstrated | Partial | Simulated power-bank flow in Expansion Bay. |
 | Satellite/NTN | Planned/partner sought | Planned | Not simulated. |
 
-## 7. Deliberately not implemented
+## 7. New features in this release (25)
+
+| # | Feature | Where | What it does |
+| --- | --- | --- | --- |
+| 1 | Window snapping | Desktop Mode | Alt+Left/Right snap the active window to a half, Alt+Up maximizes, Alt+Down restores. |
+| 2 | Desktop search launcher | Desktop Mode | Ctrl+Space or the dock launcher opens a searchable app launcher. |
+| 3 | Clock and calendar popover | Desktop Mode | Full date, ISO week, uptime and Night Light quick toggle. |
+| 4 | Notification center | Desktop Mode | Unread badge, timestamped history of desktop actions and Clear all. |
+| 5 | Window overview | Desktop Mode | Focus/Open, Minimize and Close for every window plus Show desktop. |
+| 6 | Expanded terminal commands | Desktop Mode | `date`, `uptime`, `whoami`, `pwd`, `ls`, `cat`, `free -h`, `df -h`, `ip a`, `history`, `theme`, `open <app>`. |
+| 7 | Software search and category filters | Desktop Mode | Live search, category chips with counts and empty state across all 86 apps. |
+| 8 | MPV controls | Desktop Mode | Playback speed 0.5x–2x, loop toggle and clickable seek bar. |
+| 9 | Notes enhancements | Desktop Mode | Live word/character/line counts and `.txt` export. |
+| 10 | Keyboard shortcuts help | Desktop Mode | `?` or top-bar button opens the shortcut list. |
+| 11 | Quick Settings screen | Handheld OpenUI | New Home row with 13 controls: Wi-Fi, mobile data, IPv6, NAT, hotspot, VPN, firewall, DND, battery saver, sound, haptics, backlight, notifications. |
+| 12 | Do Not Disturb | Handheld OpenUI | Hides transient toasts from engine, built-in and custom apps, keeps history and shows a DND status badge. |
+| 13 | Battery Saver | Handheld OpenUI | Caps backlight at 30%, restores the previous level when off and shows a SAVER badge. |
+| 14 | Hotspot toggle | Handheld OpenUI | Quick Settings and Routing row with simulated AP name and client count. |
+| 15 | VPN toggle | Handheld OpenUI | Quick Settings, Routing and Router dashboard share one simulated WireGuard state. |
+| 16 | Firewall toggle | Handheld OpenUI | Quick Settings, Routing and Router dashboard share one simulated default-drop policy. |
+| 17 | Apps category filter | Handheld OpenUI | VIEW cycles All, Network, Media, System, Tools, Games and Custom Apps (all 51 `/apps` apps). |
+| 18 | Notification history | Handheld OpenUI | Quick Settings → Notifications lists recent toasts with timestamps, even when DND hid them. |
+| 19 | Sleep timer | TV Media Box | Off/1/5/15/30 min with countdown badge and automatic stop. |
+| 20 | Subtitles | TV Media Box | Off/English/German with timed mock captions in the player. |
+| 21 | Audio track selector | TV Media Box | English 5.1, English Stereo or German 5.1 with a player badge. |
+| 22 | Resume progress | TV Media Box | Per-video saved position, progress bars on cards and a resume toast. |
+| 23 | QoS page | Router dashboard | Per-client priority (High/Normal/Low) with simulated limit summary. |
+| 24 | DHCP leases page | Router dashboard | Lease list with Static/Dynamic reservation toggle. |
+| 25 | Power Meter History & Peak page | Power Meter | Live rolling graph from recorded samples, 60 s average and peak hold. |
+
+## 8. Shipped `/apps` apps (50 new)
+
+All 50 are simulation-only custom apps under [`apps/`](../apps/README.md) using
+the custom-app SDK and existing built-in icons. Together with the 35 built-in
+apps and `example-counter` the demo lists **86 working apps**. The handheld
+**Custom Apps** filter lists all 51 `/apps` apps.
+
+| Category | Apps |
+| --- | --- |
+| Productivity & time (12) | Pomodoro Timer, Unit Converter, Tip Calculator, Stopwatch, Countdown Timer, World Clock, Habit Tracker, Water Tracker, Grocery List, Budget Planner, Packing List, Expense Log |
+| Utilities & reference (13) | Random Picker, Dice Roller, Coin Flipper, Password Forge, QR Sketch, Palette Lab, Binary Clock, Hex Viewer, Resistor Code, Subnet Calculator, Logic Gates, Periodic Table, Planet Guide |
+| Science, outdoors & health (9) | Star Map, Moon Phase, Tide Table, Weather Station, Compass Rose, Pedometer, Pulse Coach, Sleep Log, Caffeine Log |
+| Kitchen, home & hobbies (8) | Recipe Cards, Brew Timer, Tea Steep, Plant Care, Aquarium Monitor, Guitar Tuner, Chord Library, Drum Sequencer |
+| Creative & games (8) | Metronome, Morse Trainer, Pixel Paint, ASCII Banner, Memory Grid, Tic-Tac-Toe, Lights Out, Pixel Snake |
+
+## 9. Deliberately not implemented
 
 - Real network, Wi-Fi, Bluetooth, SDR, USB, serial or audio-device access.
 - Real captures, packet injection, deauthentication, credential collection,
