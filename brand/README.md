@@ -53,4 +53,6 @@ PTT; the textured pad on the left is the touchpad.
 
 The amber chamfered “F” monogram in `public/favicon.svg` and the header,
 loader and footer is an original drawing created for Flipper One Demo (MIT).
-It is not derived from the Flipper logo or wordmark.
+It is not derived from the Flipper logo or wordmark. The official Flipper
+splash mark shown inside the simulated Desktop Mode is separate and documented
+in `ASSET_SOURCES.md`.

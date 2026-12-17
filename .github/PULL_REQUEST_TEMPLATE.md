@@ -22,8 +22,8 @@
 
 - [ ] No real network, Wi-Fi, Bluetooth, SDR, USB, serial or audio-device access
 - [ ] No offensive capability, credential capture, packet injection or scanning
-- [ ] No official documentation prose, Figma/UI artwork or binary firmware added
-- [ ] New assets are original or compatibly licensed, with entries added to `ASSET_SOURCES.md` and `NOTICE` if needed (the bundled device render is the MIT-licensed flipctl-slint front render)
+- [ ] No official documentation prose, Figma/UI artwork or binary firmware added (beyond the documented desktop wallpaper mark)
+- [ ] New assets are original or compatibly licensed, with entries added to `ASSET_SOURCES.md` and `NOTICE` if needed (the bundled device render is the MIT-licensed flipctl-slint front render; the desktop wallpaper mark is the documented owner-approved exception)
 - [ ] No “Flipper” in new project names, domains, package names or page titles
 - [ ] No secrets, analytics or outbound calls added
 - [ ] Docs updated for user-visible changes

@@ -61,10 +61,13 @@ mock data drawn on a canvas.
   router dashboard with multi-WAN, failover, clients, VPN and firewall views.
 - **TV Media Box over HDMI/CEC** — a simulated TV appears next to the handheld
   with a Kodi-style library, player, slideshow, visualizer and an on-page remote.
-- **Desktop Mode over USB-C DisplayPort** — a full windowed desktop with file
-  manager, terminal, browser, system monitor, notes, settings, software/app
-  manager, MPV media player and expanded browser pages. Window state survives a
-  detour through the Media Box app.
+- **Desktop Mode over USB-C DisplayPort** — a dark/orange desktop with the
+  official Flipper splash logo bottom right, orange wallpaper geometry,
+  full-width dock, pre-opened log terminal and teal system monitor, plus file
+  manager, browser, notes, settings, software/app manager, MPV media player
+  and expanded browser pages. Press **F** or the
+  fullscreen button to use the desktop fullscreen (Esc exits). Window state
+  survives a detour through the Media Box app.
 - **SDR and FPV** — 48-channel 5.8 GHz analog FPV receiver with scan, tuning,
   gain, fit, stream and auto-tune; plus a wideband Radio Detector.
 - **Wi-Fi and network lab** — Wi-Fi Scanner, Wi-Fi Cam Detector, WLAN Security

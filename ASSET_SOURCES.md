@@ -41,6 +41,21 @@ render; it does not grant trademark rights. The project name and UI brand use
 “Flipper One Demo” with a clear unofficial disclaimer. Full license text:
 `LICENSES/flipctl-slint-MIT.txt` (also in `public/licenses/`).
 
+## Flipper desktop wallpaper mark
+
+| File | Origin | License | Modified? | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `public/assets/flipper-logo.svg` | flipperone-linux-build-scripts → `overlays/profile-kde/usr/share/plasma/look-and-feel/com.flipper.desktop/contents/splash/images/flipper.svg` (https://github.com/flipperdevices/flipperone-linux-build-scripts, commit `3b58bbab4bd94af6e0f6c9d52a04ef8622ff8a9c`, 2026-12-14) | No license file in the source repository; © Flipper Devices Inc.; all rights remain with the rights holder. Included at the project owner's request for factual depiction inside the simulated Desktop Mode. | No — byte-identical copy | `0c238412f932f83a7c139d116748dd21c0d790a96e2d25da176d5553c18e21ad` |
+
+This is the official Flipper splash mark (dolphin + FLIPPER pixel wordmark).
+It is drawn as a CSS mask at the bottom right of the Desktop Mode wallpaper
+and as a small glyph in the dock launcher. It is **not** the project logo,
+favicon or brand mark and does not imply affiliation or endorsement. No
+license is granted by the source repository; the MIT license of the project
+does not cover this file. If a rights holder objects, replace
+`public/assets/flipper-logo.svg` and update `NOTICE`, `docs/LEGAL.md` and
+`LICENSES/ASSET-MANIFEST.sha256`.
+
 ## Base UI icons (24 files)
 
 All files in `public/assets/icons/` that do **not** start with `lab-` are
@@ -107,9 +122,10 @@ that references those apps; no source code from the app bundles is included.
 
 - `index.html`, UI CSS, layout, canvas drawings and all procedural scenes are
   original to this repository (MIT).
-- Favicon (`public/favicon.svg`) and brand mark: original amber chamfered “F”
-  monogram created for Flipper One Demo. It is not derived from the Flipper
-  logo or wordmark.
+- Favicon (`public/favicon.svg`) and page brand mark: original amber chamfered
+  “F” monogram created for Flipper One Demo. It is not derived from the
+  Flipper logo or wordmark. The separate Desktop Mode wallpaper mark is the
+  official Flipper splash asset documented above.
 - Device render (`public/assets/device.png`, source
   `brand/device-reference.png`): the original Flipper One front render from
   `flipctl-slint` (MIT, © 2026 Flipper Devices), cropped to 1740×743. See the
@@ -121,7 +137,8 @@ No third-party code, media, skins, fonts or artwork are bundled for: Doom,
 Kodi, Plex, Chromium, Debian, KDE, Python, QuickJS, WireGuard, OpenVPN, IKEv2,
 Meshtastic, MeshCore, Reticulum, GNSS constellations, or the Android/USB
 implementations. These names describe simulated compatibility targets only.
-All depicted screens are procedural drawings.
+All depicted device screens are procedural drawings; the only non-procedural
+desktop artwork is the credited Flipper wallpaper mark above.
 
 ## Served license texts
 

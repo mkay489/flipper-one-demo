@@ -92,13 +92,16 @@ labels; pressing adds feedback.
   settings. The on-page remote always works; physical keys control the TV when
   the Media Box app is active. Volume is handled by `TvAction` `volup`/`voldown`.
 - **Desktop** (`DesktopStage.tsx`, styles in `external.css` and
-  `desktop-extra.css`): a 480×300 logical desktop scaled to the monitor.
-  Windows are DOM nodes with drag, focus, minimize, maximize and close. Dock
-  apps: Files, Terminal, Browser, System Monitor, Notes, Settings, Software
-  manager and MPV player. The browser has extra router/5G/SDR/docs pages and
-  the terminal supports `handheld-os`, `profiles`, `btrfs-show-space`, `apps`,
-  `5g`, `sdr`, `power`, `usb`, `neofetch` and `open`. The desktop tree stays
-  mounted while hidden during the Media Box detour so window state survives.
+  `desktop-extra.css`): a 480×300 logical desktop scaled to fit its monitor or
+  the full viewport. The terminal and system monitor open at boot; windows are
+  DOM nodes with drag, focus, minimize, maximize and close. Dock apps: Files,
+  Terminal, Browser, System Monitor, Notes, Settings, Software manager and MPV
+  player. The fullscreen button, the top-bar button or **F** toggles native
+  fullscreen with a CSS-overlay fallback; **Esc** exits. The browser has extra
+  router/5G/SDR/docs pages and the terminal supports `handheld-os`, `profiles`,
+  `btrfs-show-space`, `apps`, `5g`, `sdr`, `power`, `usb`, `neofetch` and
+  `open`. The desktop tree stays mounted while hidden during the Media Box
+  detour so window state survives.
 - **External visibility** (`engine.ts`): `showTv(state)` is true for the Media
   profile or the Media Box app; `showDesktop(state)` is true for the Desktop
   profile. `Demo.tsx` switches the stage to a two-column split when either is

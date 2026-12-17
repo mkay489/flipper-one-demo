@@ -36,9 +36,9 @@ const TOP_H = 20;
 
 const INITIAL_WINDOWS: Record<WindowId, WindowState> = {
   files: { x: 54, y: 34, w: 292, h: 190, open: false, minimized: false, z: 1, maximized: false },
-  terminal: { x: 112, y: 52, w: 300, h: 178, open: false, minimized: false, z: 2, maximized: false },
+  terminal: { x: 4, y: 28, w: 250, h: 210, open: true, minimized: false, z: 9, maximized: false },
   browser: { x: 86, y: 30, w: 322, h: 206, open: false, minimized: false, z: 3, maximized: false },
-  monitor: { x: 136, y: 42, w: 274, h: 192, open: false, minimized: false, z: 4, maximized: false },
+  monitor: { x: 258, y: 22, w: 218, h: 172, open: true, minimized: false, z: 8, maximized: false },
   notes: { x: 128, y: 38, w: 288, h: 200, open: false, minimized: false, z: 5, maximized: false },
   settings: { x: 150, y: 46, w: 256, h: 196, open: false, minimized: false, z: 6, maximized: false },
   video: { x: 116, y: 28, w: 300, h: 222, open: false, minimized: false, z: 7, maximized: false },
@@ -267,14 +267,22 @@ or hardware is accessed by this web demo.`,
   ],
 };
 
-type TerminalKind = "cmd" | "out" | "ok" | "warn";
+type TerminalKind = "cmd" | "out" | "ok" | "warn" | "log";
 
 interface TermLine {
   text: string;
   kind: TerminalKind;
 }
 
-const TERMINAL_BANNER: TermLine[] = [
+const TERMINAL_SESSION: TermLine[] = [
+  { text: "lab@handheld:~$ sudo apt update && sudo apt full-upgrade -y", kind: "cmd" },
+  { text: "Get:79 http://security.debian.org/debian-security trixie-security/main arm64 libc6 2.41-12+deb13u1 [2,742 kB]", kind: "log" },
+  { text: "Get:80 http://security.debian.org/debian-security trixie-security/main arm64 openssl 3.5.1-1+deb13u2 [1,024 kB]", kind: "log" },
+  { text: "Get:81 http://deb.debian.org/debian trixie/main arm64 libssl3t64 3.5.1-1+deb13u2 [2,318 kB]", kind: "log" },
+  { text: "Get:82 http://security.debian.org/debian-security trixie-security/main arm64 curl 8.14.1-2+deb13u2 [452 kB]", kind: "log" },
+  { text: "Get:83 http://deb.debian.org/debian trixie/main arm64 python3 3.13.5-1 [612 kB]", kind: "log" },
+  { text: "Get:84 http://security.debian.org/debian-security trixie-security/main arm64 linux-image-7.0.0-handheld 7.0.0-1 [71.8 MB]", kind: "log" },
+  { text: "Fetched 78.9 MB in 9s (8,766 kB/s)", kind: "out" },
   { text: "Handheld OS 0.1 · RK3576 · aarch64", kind: "out" },
   { text: "OpenUI shell (simulation). Type 'help' for commands.", kind: "out" },
 ];
@@ -697,7 +705,7 @@ function TerminalApp({
   openWindow: (id: WindowId) => void;
   setNotesDoc: (doc: { name: string; content: string }) => void;
 }): ReactElement {
-  const [lines, setLines] = useState<TermLine[]>(TERMINAL_BANNER);
+  const [lines, setLines] = useState<TermLine[]>(TERMINAL_SESSION);
   const [value, setValue] = useState("");
   const [history, setHistory] = useState<string[]>([]);
   const [histIndex, setHistIndex] = useState(-1);
@@ -756,6 +764,10 @@ function TerminalApp({
         }
       }}
     >
+      <div className="term__head">
+        <span className="term__host">handheld@rk3576: ~</span>
+        <span className="term__tag">bash · 80×24 · UTF-8</span>
+      </div>
       <div className="term__log" ref={logRef}>
         {lines.map((line, index) => (
           <div key={index} className={`term__line term__line--${line.kind}`}>
@@ -1646,6 +1658,12 @@ function MonitorApp(): ReactElement {
 
   return (
     <div className="monitor">
+      <div className="monitor__ribbon">
+        <span>RK3576</span>
+        <span>LINUX 7.0.0</span>
+        <span>UP 03:42</span>
+        <span>NPU 6 TOPS</span>
+      </div>
       <div className="monitor__stats">
         <div className="mstat">
           <span>CPU LOAD</span>
@@ -1700,6 +1718,10 @@ function MonitorApp(): ReactElement {
         </svg>
       </div>
       <div className="monitor__procs">
+        <div className="monitor__proc-head">
+          <span>PROCESS</span>
+          <span>CPU</span>
+        </div>
         <div>
           <span>openui-ui</span>
           <span>4.2%</span>
@@ -1709,12 +1731,24 @@ function MonitorApp(): ReactElement {
           <span>2.8%</span>
         </div>
         <div>
+          <span>kwin_wayland</span>
+          <span>2.1%</span>
+        </div>
+        <div>
           <span>kodi</span>
           <span>1.1%</span>
         </div>
         <div>
           <span>fpv-receiver</span>
           <span>0.9%</span>
+        </div>
+        <div>
+          <span>networkd</span>
+          <span>0.6%</span>
+        </div>
+        <div>
+          <span>lab-agent</span>
+          <span>0.4%</span>
         </div>
       </div>
     </div>
@@ -1778,7 +1812,7 @@ interface DeskSettings {
   notifications: boolean;
 }
 
-const WALLPAPERS = ["Amber Grid", "Dusk", "Plain"];
+const WALLPAPERS = ["Original", "Dusk", "Plain"];
 const WALLPAPER_CLASSES = ["desktop-screen--grid", "desktop-screen--dusk", "desktop-screen--plain"];
 
 function SettingsApp({
@@ -1893,16 +1927,18 @@ const DOCK_APPS: Array<{ id: WindowId; label: string }> = [
 export function DesktopStage({
   removedApps = [],
   onToggleApp = () => {},
+  visible = true,
 }: {
   removedApps?: AppId[];
   onToggleApp?: (id: AppId) => void;
+  visible?: boolean;
 } = {}): ReactElement {
   const [windows, setWindows] = useState<Record<WindowId, WindowState>>(() => {
     const copy = {} as Record<WindowId, WindowState>;
     for (const id of WINDOW_ORDER) copy[id] = { ...INITIAL_WINDOWS[id] };
     return copy;
   });
-  const [active, setActive] = useState<WindowId | null>(null);
+  const [active, setActive] = useState<WindowId | null>("terminal");
   const [notesDoc, setNotesDoc] = useState({ name: "README.txt", content: README_TEXT });
   const [deskSettings, setDeskSettings] = useState<DeskSettings>({
     wallpaper: 0,
@@ -1911,11 +1947,18 @@ export function DesktopStage({
     notifications: true,
   });
   const [clock, setClock] = useState(() => new Date());
-  const [scale, setScale] = useState(1);
+  const [layout, setLayout] = useState({ scale: 1, x: 0, y: 0 });
+  const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
   const zRef = useRef(20);
+  const shellRef = useRef<HTMLElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const headerFsRef = useRef<HTMLButtonElement | null>(null);
+  const topFsRef = useRef<HTMLButtonElement | null>(null);
   const scaleRef = useRef(1);
   const dragRef = useRef({ id: null as WindowId | null, pointerId: -1, startX: 0, startY: 0, originX: 0, originY: 0 });
+  const wasFullscreenRef = useRef(false);
+  const isFullscreen = fallbackFullscreen || nativeFullscreen;
 
   useEffect(() => {
     const id = window.setInterval(() => setClock(new Date()), 15000);
@@ -1923,13 +1966,132 @@ export function DesktopStage({
   }, []);
 
   useEffect(() => {
+    const onChange = () => setNativeFullscreen(document.fullscreenElement === shellRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle("desk-fullscreen-lock", fallbackFullscreen);
+    return () => document.body.classList.remove("desk-fullscreen-lock");
+  }, [fallbackFullscreen]);
+
+  useEffect(
+    () => () => {
+      document.body.classList.remove("desk-fullscreen-lock");
+      if (document.fullscreenElement === shellRef.current && typeof document.exitFullscreen === "function") {
+        void document.exitFullscreen().catch(() => {});
+      }
+    },
+    [],
+  );
+
+  const exitFullscreen = useCallback(async () => {
+    setFallbackFullscreen(false);
+    if (document.fullscreenElement === shellRef.current && typeof document.exitFullscreen === "function") {
+      try {
+        await document.exitFullscreen();
+      } catch {
+        // The fallback state is already cleared.
+      }
+    }
+  }, []);
+
+  const enterFullscreen = useCallback(async () => {
+    const element = shellRef.current;
+    if (element && typeof element.requestFullscreen === "function" && document.fullscreenEnabled) {
+      try {
+        await element.requestFullscreen();
+        return;
+      } catch {
+        // Embedded previews can block native fullscreen; use the CSS overlay.
+      }
+    }
+    setFallbackFullscreen(true);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (isFullscreen) void exitFullscreen();
+    else void enterFullscreen();
+  }, [enterFullscreen, exitFullscreen, isFullscreen]);
+
+  useEffect(() => {
+    if (!visible && isFullscreen) void exitFullscreen();
+  }, [exitFullscreen, isFullscreen, visible]);
+
+  // Move keyboard focus into the desktop when entering fullscreen, and back
+  // to the header control when leaving, so the hidden header never keeps it.
+  useEffect(() => {
+    if (isFullscreen && !wasFullscreenRef.current) {
+      wasFullscreenRef.current = true;
+      const id = window.setTimeout(() => topFsRef.current?.focus(), 40);
+      return () => window.clearTimeout(id);
+    }
+    if (!isFullscreen && wasFullscreenRef.current) {
+      wasFullscreenRef.current = false;
+      headerFsRef.current?.focus();
+    }
+  }, [isFullscreen]);
+
+  // Keep the rest of the page out of the tab order while the CSS fallback
+  // overlay is active (native fullscreen already isolates the element).
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!fallbackFullscreen || !shell) return;
+    const touched: Element[] = [];
+    let node: Element | null = shell;
+    while (node !== null && node !== document.body) {
+      const parent: Element | null = node.parentElement;
+      if (parent !== null) {
+        const siblings: Element[] = Array.from(parent.children);
+        for (const sibling of siblings) {
+          if (sibling !== node && !sibling.hasAttribute("inert")) {
+            sibling.setAttribute("inert", "");
+            touched.push(sibling);
+          }
+        }
+      }
+      node = parent;
+    }
+    return () => {
+      for (const item of touched) item.removeAttribute("inert");
+    };
+  }, [fallbackFullscreen]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!visible) return;
+      if (event.key === "Escape" && isFullscreen) {
+        event.preventDefault();
+        event.stopPropagation();
+        void exitFullscreen();
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+      if (event.key.toLowerCase() !== "f") return;
+      const target = event.target as HTMLElement | null;
+      if (target && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      toggleFullscreen();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [exitFullscreen, fallbackFullscreen, isFullscreen, toggleFullscreen, visible]);
+
+  useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
     const update = () => {
       const rect = viewport.getBoundingClientRect();
-      const next = clamp(rect.width / SCREEN_W, 0.4, 2.5);
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const next = clamp(Math.min(rect.width / SCREEN_W, rect.height / SCREEN_H), 0.2, 8);
       scaleRef.current = next;
-      setScale(next);
+      setLayout({
+        scale: next,
+        x: Math.max(0, (rect.width - SCREEN_W * next) / 2),
+        y: Math.max(0, (rect.height - SCREEN_H * next) / 2),
+      });
     };
     update();
     const observer = new ResizeObserver(update);
@@ -1939,7 +2101,7 @@ export function DesktopStage({
       observer.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, []);
+  }, [isFullscreen]);
 
   const focusWindow = useCallback((id: WindowId) => {
     zRef.current += 1;
@@ -1990,7 +2152,7 @@ export function DesktopStage({
           x: 0,
           y: TOP_H,
           w: SCREEN_W,
-          h: SCREEN_H - TOP_H,
+          h: SCREEN_H - TOP_H - 30,
           prev: prevRect,
           maximized: true,
           minimized: false,
@@ -2037,7 +2199,7 @@ export function DesktopStage({
     setWindows((prev) => {
       const win = prev[id];
       const x = clamp(drag.originX + dx, 70 - win.w, SCREEN_W - 70);
-      const y = clamp(drag.originY + dy, TOP_H, SCREEN_H - 26);
+      const y = clamp(drag.originY + dy, TOP_H, SCREEN_H - 50);
       return { ...prev, [id]: { ...win, x, y } };
     });
   };
@@ -2052,6 +2214,10 @@ export function DesktopStage({
   const wallpaperClass = WALLPAPER_CLASSES[deskSettings.wallpaper] ?? WALLPAPER_CLASSES[0];
   const dateLabel = clock.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
   const timeLabel = clock.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const activeWindowLabel =
+    active && windows[active].open && !windows[active].minimized
+      ? WINDOW_TITLES[active].split(" — ")[0]
+      : "Desktop";
 
   const renderApp = (id: WindowId): ReactNode => {
     if (id === "files") return <FilesApp onOpenText={openText} />;
@@ -2067,14 +2233,31 @@ export function DesktopStage({
   };
 
   return (
-    <section className="ext-stage desk-ext" aria-label="Desktop Mode monitor">
+    <section
+      ref={shellRef}
+      className={`ext-stage desk-ext${isFullscreen ? " is-fullscreen" : ""}`}
+      aria-label="Desktop Mode monitor"
+    >
       <span className="ext-cable" aria-hidden="true" />
       <header className="ext-stage__head">
         <span className="ext-stage__tag">
           <i className="ext-dot" aria-hidden="true" />
           USB-C · DP ALT
         </span>
-        <span className="ext-stage__meta">DESKTOP MODE / MONITOR</span>
+        <span className="ext-stage__actions">
+          <span className="ext-stage__meta">DESKTOP MODE / MONITOR</span>
+          <button
+            ref={headerFsRef}
+            type="button"
+            className="desk-fs-btn"
+            aria-pressed={isFullscreen}
+            aria-label={isFullscreen ? "Exit fullscreen desktop" : "Use desktop in fullscreen"}
+            onClick={toggleFullscreen}
+          >
+            <span aria-hidden="true">{isFullscreen ? "⤡" : "⛶"}</span>
+            {isFullscreen ? "Exit" : "Fullscreen"}
+          </button>
+        </span>
       </header>
 
       <div className="desk-unit">
@@ -2082,50 +2265,72 @@ export function DesktopStage({
           <div className="desk-viewport" ref={viewportRef}>
             <div
               className={`desktop-screen ${wallpaperClass}`}
-              style={{ transform: `scale(${scale})` }}
+              style={{ transform: `translate(${layout.x}px, ${layout.y}px) scale(${layout.scale})` }}
               onKeyDown={(event) => {
                 const target = event.target as HTMLElement;
                 if (target.closest("input, textarea, select")) return;
                 event.stopPropagation();
               }}
             >
+              <div className="desk-wallpaper" aria-hidden="true">
+                <div className="desk-wallpaper__glow" />
+                <div className="desk-wallpaper__grid" />
+                <div className="desk-wallpaper__frame" />
+                <div className="desk-wallpaper__mark">
+                  <span className="desk-flipper-logo" aria-hidden="true" />
+                </div>
+              </div>
+
               <div className="desk-top">
                 <div className="desk-top__left">
-                  <span className="desk-top__brand">HL</span>
-                  <span>Desktop</span>
+                  <span className="desk-top__brand">F</span>
+                  <span className="desk-top__active">{activeWindowLabel}</span>
                 </div>
                 <div className="desk-top__clock">
-                  {dateLabel} <strong>{timeLabel}</strong>
+                  <span className="desk-top__mode">Desktop Mode</span>
+                  <span className="desk-top__date">{dateLabel}</span>
+                  <strong>{timeLabel}</strong>
                 </div>
                 <div className="desk-top__right">
                   <span className="desk-top__link">USB-C</span>
                   <span className="desk-top__vol">VOL 70</span>
                   <span className="desk-top__batt">87%</span>
+                  <button
+                    ref={topFsRef}
+                    type="button"
+                    className="desk-top__fs"
+                    aria-pressed={isFullscreen}
+                    aria-label={isFullscreen ? "Exit fullscreen desktop" : "Use desktop in fullscreen"}
+                    title={isFullscreen ? "Exit fullscreen (Esc)" : "Fullscreen (F)"}
+                    onClick={toggleFullscreen}
+                  >
+                    <span aria-hidden="true">{isFullscreen ? "⤡" : "⛶"}</span>
+                  </button>
                 </div>
               </div>
 
               <div className="desk-icons">
                 <button type="button" onDoubleClick={() => openWindow("files")} onClick={() => openWindow("files")}>
                   <span className="desk-icon__box">
-                    <DeskGlyph id="home" size={17} />
+                    <DeskGlyph id="home" size={15} />
                   </span>
                   <span>Home</span>
                 </button>
                 <button type="button" onClick={() => openText("README.txt", README_TEXT)}>
                   <span className="desk-icon__box">
-                    <DeskGlyph id="readme" size={17} />
+                    <DeskGlyph id="readme" size={15} />
                   </span>
                   <span>README.txt</span>
                 </button>
                 <button type="button" onClick={() => openWindow("software")} aria-label="Open Software">
                   <span className="desk-icon__box">
-                    <DeskGlyph id="software" size={17} />
+                    <DeskGlyph id="software" size={15} />
                   </span>
                   <span>Software</span>
                 </button>
                 <button type="button" onClick={() => openWindow("files")}>
                   <span className="desk-icon__box">
-                    <DeskGlyph id="trash" size={17} />
+                    <DeskGlyph id="trash" size={15} />
                   </span>
                   <span>Trash</span>
                 </button>
@@ -2138,6 +2343,7 @@ export function DesktopStage({
                 return (
                   <div
                     key={id}
+                    data-app={id}
                     className={`desk-window${isActive ? " is-active" : ""}${win.maximized ? " is-maximized" : ""}`}
                     style={{
                       left: win.x,
@@ -2162,7 +2368,7 @@ export function DesktopStage({
                       }}
                     >
                       <span className="desk-window__icon">
-                        <DeskGlyph id={id} size={11} />
+                        <DeskGlyph id={id} size={10} />
                       </span>
                       <span className="desk-window__title">
                         {id === "files" ? "Files — ~" : id === "notes" ? `Notes — ${notesDoc.name}` : WINDOW_TITLES[id]}
@@ -2200,22 +2406,45 @@ export function DesktopStage({
 
               {deskSettings.dock && (
                 <nav className="desk-dock" aria-label="Dock">
-                  {DOCK_APPS.map((item) => {
-                    const win = windows[item.id];
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        title={item.label}
-                        aria-label={`Open ${item.label}`}
-                        className={active === item.id && win.open && !win.minimized ? "is-active" : undefined}
-                        onClick={() => openWindow(item.id)}
-                      >
-                        <DeskGlyph id={item.id} size={15} />
-                        {win.open && <i aria-hidden="true" />}
-                      </button>
-                    );
-                  })}
+                  <button
+                    type="button"
+                    className="desk-dock__launcher"
+                    title="Desktop launcher"
+                    aria-label="Open desktop launcher"
+                    onClick={() => openWindow("software")}
+                  >
+                    <span className="desk-flipper-logo desk-flipper-logo--dock" aria-hidden="true" />
+                  </button>
+                  <span className="desk-dock__sep" aria-hidden="true" />
+                  <div className="desk-dock__apps">
+                    {DOCK_APPS.map((item) => {
+                      const win = windows[item.id];
+                      const isActive = active === item.id && win.open && !win.minimized;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          title={item.label}
+                          aria-label={`Open ${item.label}`}
+                          className={`desk-dock__app${isActive ? " is-active" : ""}${win.open ? " is-open" : ""}`}
+                          onClick={() => openWindow(item.id)}
+                        >
+                          <DeskGlyph id={item.id} size={14} />
+                          {win.open && <i aria-hidden="true" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="desk-dock__spacer" aria-hidden="true" />
+                  <div className="desk-dock__status" aria-hidden="true">
+                    <span>2 / 4</span>
+                    <b>
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </b>
+                  </div>
                 </nav>
               )}
 
@@ -2231,7 +2460,7 @@ export function DesktopStage({
       </div>
 
       <p className="ext-stage__hint">
-        CLICK THE DOCK OR DESKTOP ICONS · DRAG TITLE BARS · DOUBLE-CLICK A TITLE TO MAXIMIZE
+        CLICK THE DOCK OR DESKTOP ICONS · DRAG TITLE BARS · PRESS F OR ⛶ FOR FULLSCREEN
       </p>
     </section>
   );

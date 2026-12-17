@@ -417,6 +417,7 @@ export function Demo({ assets }: { assets: Assets }): ReactElement {
                 <div className="stage-slot" style={{ display: desktopVisible ? undefined : "none" }}>
                   <DesktopStage
                     removedApps={state.removedApps}
+                    visible={desktopVisible}
                     onToggleApp={(id) =>
                       dispatch({ type: "toggleApp", id, now: performance.now() })
                     }

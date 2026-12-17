@@ -9,12 +9,15 @@ interaction study, and every contribution must keep it that way.
    credential collection, radio transmission, SDR decoding, USB/serial access,
    shell execution or outbound network calls. New features must use static
    mock data or deterministic procedural drawing.
-2. **Licensed assets only.** Do not add third-party logos, photos, renders,
-   icons, fonts or documentation text unless their license allows it and they
-   are recorded in `ASSET_SOURCES.md` and `NOTICE`. The bundled device render
-   is the MIT-licensed Flipper One front render from `flipctl-slint`. Keep the
-   unofficial disclaimer and do not use official Flipper logos or imply
-   endorsement.
+2. **Licensed assets only, one documented exception.** Do not add third-party
+   logos, photos, renders, icons, fonts or documentation text unless their
+   license allows it and they are recorded in `ASSET_SOURCES.md` and `NOTICE`.
+   The bundled device render is the MIT-licensed Flipper One front render from
+   `flipctl-slint`. The single exception is the owner-approved Desktop Mode
+   wallpaper mark: an unlicensed, rights-reserved official splash SVG kept for
+   factual depiction, documented in `NOTICE`, `ASSET_SOURCES.md` and
+   `docs/LEGAL.md`; replace it if a rights holder objects. Do not add more
+   official Flipper logos and do not imply endorsement.
 3. **Respect the look.** The visual language is a dark stage with an amber
    greyscale 256×144 panel. Keep existing layout tokens and the 64-grey
    quantisation; new screens should fit the existing typography and chamfered

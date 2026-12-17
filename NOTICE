@@ -5,9 +5,9 @@ An independent, unofficial, simulation-only interaction study inspired by the
 Flipper One handheld. It is not affiliated with, endorsed by, or sponsored by
 Flipper Devices Inc. "Flipper One", "Flipper", "FlipCTL" and "Flipper OS" are
 names or trademarks of Flipper Devices Inc. and are used only to describe the
-subject of this study. Apart from the MIT-licensed device render described
-below, no official logos, product photography, UI artwork or firmware binaries
-are included in this repository.
+subject of this study. Apart from the MIT-licensed device render and the
+Flipper desktop wallpaper mark described below, no official product
+photography, UI artwork or firmware binaries are included in this repository.
 
 Original project code and documentation
 ----------------------------------------
@@ -71,6 +71,21 @@ Device render (public/assets/device.png)
   project name and UI brand use “Flipper One Demo” with a clear unofficial
   disclaimer and do not imply affiliation or endorsement. See docs/LEGAL.md.
 
+Flipper desktop wallpaper mark (public/assets/flipper-logo.svg)
+---------------------------------------------------------------
+- Official Flipper splash mark (dolphin + FLIPPER wordmark) from
+  flipperone-linux-build-scripts (https://github.com/flipperdevices/flipperone-linux-build-scripts),
+  file overlays/profile-kde/usr/share/plasma/look-and-feel/com.flipper.desktop/contents/splash/images/flipper.svg
+  (commit 3b58bbab4bd94af6e0f6c9d52a04ef8622ff8a9c, 2026-12-14).
+  Copyright (c) Flipper Devices Inc. No license file is present in that
+  repository; all rights remain with the rights holder.
+- Included unmodified in the simulation as the Desktop Mode wallpaper mark
+  (bottom right) and dock launcher glyph, at the project owner's request, for
+  factual depiction of the studied desktop theme. It is not the project logo,
+  favicon or brand mark, and does not imply affiliation or endorsement.
+- If a rights holder objects, replace public/assets/flipper-logo.svg and update
+  ASSET_SOURCES.md, docs/LEGAL.md and LICENSES/ASSET-MANIFEST.sha256.
+
 Brand mark and favicon
 ----------------------
 - The amber chamfered "F" monogram used in the favicon, loader, header and
@@ -84,7 +99,8 @@ Wi-Fi, Bluetooth, WireGuard, OpenVPN, IKEv2, Meshtastic, MeshCore, Reticulum
 and any other product names are used only to describe simulated scenarios or
 compatibility targets. All trademarks remain the property of
 their respective owners. No game data, media, code or artwork from those
-projects is bundled; all simulated screens are original procedural drawings.
+projects is bundled; all simulated screens are original procedural drawings,
+apart from the credited Flipper desktop wallpaper mark.
 
 Simulation-only notice
 ----------------------

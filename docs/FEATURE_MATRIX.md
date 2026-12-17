@@ -4,7 +4,9 @@ This matrix maps the publicly documented capabilities of the Flipper One
 platform (official docs, dev logs, app catalog, repositories and campaign
 material available in December 2026) to what Flipper One Demo simulates.
 Flipper One Demo is **not** the real product and is not affiliated with
-Flipper Devices. Everything here is mock data and procedural drawing.
+Flipper Devices. All data here is mock data. All artwork is original procedural
+work except the credited MIT-licensed device render and the documented
+official desktop wallpaper mark (see [LEGAL.md](LEGAL.md)).
 
 Status legend:
 
@@ -66,7 +68,7 @@ and software were still pre-production.
 | 5G Modem built-in app (ModemManager, antenna metrics, SIM/eSIM) | Official prototype | Full | App under Network/Apps. |
 | Operation modes: off, MCU/power bank, boot menu, Linux | Official | Full | Off, MCU/power-bank, boot menu and Linux are interactive. |
 | MCU A/B firmware slots and rollback | Official | Info | Described in build docs; not interactive. |
-| Desktop Mode over USB-C DisplayPort | Official | Full | Windowed desktop with files, terminal, browser, system monitor, notes, settings, software manager and MPV. |
+| Desktop Mode over USB-C DisplayPort | Official | Full | Dark/orange desktop with the official Flipper splash logo bottom right, full-width dock with logo launcher glyph, log terminal and teal system monitor open at boot; fullscreen via button/F, Esc exits. Includes files, browser, notes, settings, software manager and MPV. |
 
 ## 3. Network and security features
 
@@ -172,6 +174,7 @@ app with `app.ts`, discovered automatically at build time).
   brute force, exploit generation or any offensive capability.
 - Firmware flashing, real bootloader/kexec, real UEFI/OS installation.
 - Firmware code, official documentation prose, Figma/UI artwork or marketing
-  photos. The only official artwork bundled is the MIT-licensed Flipper One
-  device render (see [LEGAL.md](LEGAL.md)).
+  photos. Official artwork is limited to the MIT-licensed Flipper One device
+  render and the documented desktop wallpaper mark (see [LEGAL.md](LEGAL.md)
+  and [ASSET_SOURCES.md](../ASSET_SOURCES.md)).
 - Any account system, backend, database, analytics or outbound network calls.

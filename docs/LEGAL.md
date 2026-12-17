@@ -21,7 +21,7 @@ these rules:
 | Use | Avoid |
 | --- | --- |
 | “Flipper One Demo” / `flipper-one-demo` as project, repository, package and domain name | “Official”, “by Flipper”, “Flipper team”, “partner” or any wording that implies endorsement |
-| Original “F” monogram and the credited MIT-licensed device render from `flipctl-slint` | Dolphin mark or Flipper wordmark as project logo; unlicensed renders or official UI screenshots |
+| Original “F” monogram for project branding/favicon; credited MIT-licensed device render; official Flipper splash mark inside the simulated Desktop Mode only (documented below) | Official Flipper marks as project logo, favicon or endorsement claim; unlicensed renders or official UI screenshots |
 | Original procedural screens and original text | Official UI screenshots or documentation prose |
 | Clear unofficial disclaimer in README, footer and NOTICE | Removing or hiding the disclaimer |
 
@@ -56,6 +56,18 @@ Required disclaimer (keep it visible in the README and footer):
   trade dress; see the section below and `ASSET_SOURCES.md`.
 - **Brand mark and favicon** — an original amber chamfered “F” monogram created
   for this project.
+- **Desktop wallpaper mark** — the official Flipper splash SVG (dolphin +
+  FLIPPER pixel wordmark) from
+  `flipperdevices/flipperone-linux-build-scripts`,
+  `overlays/profile-kde/usr/share/plasma/look-and-feel/com.flipper.desktop/contents/splash/images/flipper.svg`
+  (commit `3b58bbab4bd94af6e0f6c9d52a04ef8622ff8a9c`, 2026-12-14), copied
+  unmodified to `public/assets/flipper-logo.svg`. No license file is present in
+  that repository; copyright and trademark rights remain with Flipper Devices
+  Inc. It is included at the project owner's request solely as a factual
+  depiction inside the simulated Desktop Mode (wallpaper mark bottom right and
+  dock launcher glyph). It is not the project logo, favicon or brand mark and
+  does not imply affiliation or endorsement. If a rights holder objects,
+  replace the file and update `NOTICE`, `ASSET_SOURCES.md` and the manifest.
 - **Dependencies** — React, ReactDOM and scheduler (MIT), bundled at build time.
 
 ## What is NOT included
@@ -64,7 +76,7 @@ Required disclaimer (keep it visible in the README and footer):
   schematics or production binaries.
 - No website or marketing assets, product photography, UI Figma exports or
   documentation text. The only official artwork is the MIT-licensed device
-  render described below.
+  render described below and the Desktop Mode wallpaper mark described above.
 - No code copied from GPL components.
 - No real scanning, packet injection, deauthentication, credential capture,
   radio transmission, SDR decoding, USB or serial access.

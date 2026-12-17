@@ -37,14 +37,22 @@ by its authors.
   (MIT, © 2026 Flipper Devices), cropped to 1740×743; see the `flipctl-slint`
   credit above and [LEGAL.md](LEGAL.md).
 - **Brand mark and favicon** — original amber chamfered “F” monogram.
-- **Screens and scenes** — all 256×144 panel screens, TV scenes and desktop
-  artwork are procedural drawings written for this project.
+- **Desktop wallpaper mark** — official Flipper splash logo (dolphin +
+  FLIPPER wordmark) from `flipperdevices/flipperone-linux-build-scripts`,
+  included unmodified at the project owner's request for the simulated
+  Desktop Mode only; see [LEGAL.md](LEGAL.md) and
+  [ASSET_SOURCES.md](../ASSET_SOURCES.md). Rights remain with Flipper Devices
+  Inc.; no license file was found in the source repository.
+- **Screens and scenes** — all 256×144 panel screens, TV scenes and the rest of
+  the desktop artwork are procedural drawings written for this project (except
+  the credited wallpaper mark above).
 
 ## Research and inspiration
 
 - Flipper One public documentation, dev logs and repository ecosystem
   (https://docs.flipper.net/one) — used as factual reference for capability
-  names and specifications only; no prose or artwork copied.
+  names and specifications only; no prose copied; the desktop wallpaper mark
+  is credited above.
 - The Flipper One community: everyone publishing profiles, app ideas, tests and
   design discussion in public.
 
@@ -64,7 +72,7 @@ by its authors.
 3. Keep the MIT notices for Busy9px, flipctl-slint, flipctl-apps, React and
    scheduler.
 4. Do not use the Flipper name, logo or trade dress to promote forks or to
-   imply endorsement. The bundled render is factual depiction of the device,
-   not a project logo.
+   imply endorsement. The bundled render and desktop wallpaper mark are factual
+   depiction of the studied device and theme, not project logos.
 
 See [LEGAL.md](LEGAL.md) and [ASSET_SOURCES.md](../ASSET_SOURCES.md).
