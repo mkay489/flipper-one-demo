@@ -6,7 +6,7 @@ import { ExternalStage } from "./ExternalStage";
 import { TouchDeck } from "./TouchDeck";
 import { Guide, SiteFooter, Ticker } from "./Guide";
 import { primeAudio, playClick } from "../flipper/audio";
-import { APPS } from "../flipper/data";
+import { APPS, findAppMeta } from "../flipper/data";
 import {
   createInitialState,
   demoReducer,
@@ -282,7 +282,7 @@ export function Demo({ assets }: { assets: Assets }): ReactElement {
   const screen = screenTitle(state);
   const route = state.route;
   const activeApp =
-    route.name === "app" ? APPS.find((app) => app.id === route.app)?.name ?? "App" : null;
+    route.name === "app" ? findAppMeta(route.app)?.name ?? "App" : null;
   const screenLabel =
     state.powered === "off"
       ? "OFF"

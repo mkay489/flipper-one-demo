@@ -1,5 +1,4 @@
 import {
-  APPS,
   FPV_CHANNELS,
   FPV_SETUP_ROWS,
   FPV_SIGNALS,
@@ -11,9 +10,7 @@ import {
   RADIO_STATIONS,
   SPEED_SERVERS,
   TV_SECTIONS,
-  WIFI_AUDITS,
-  WIFI_CAMERAS,
-  WIFI_NETWORKS,
+  findAppMeta,
   installedApps,
 } from "./data";
 import type { Assets } from "./assets";
@@ -21,7 +18,6 @@ import {
   BOOT_MS,
   appFilterLabel,
   filteredApps,
-  networkSignal,
   pressedSlot,
   profileMeta,
   softLabels,
@@ -34,7 +30,9 @@ import { drawLabApp, isLabApp } from "./lab";
 import { drawCustomApp, isCustomApp } from "./custom/runtime";
 import { drawBootMode } from "./bootDraw";
 import { builtinModule } from "./builtin";
-import type { DemoState, Screen } from "./types";
+import { labSignal, labWifiAudits, labWifiCameras, labWifiNetworks } from "./networkLab";
+import { formatBytes, getLocalApp, isLocalAppId } from "./vfs";
+import type { AppId, DemoState, Screen } from "./types";
 
 const W = PANEL.width;
 const H = PANEL.height;
@@ -748,7 +746,7 @@ function drawWifiSettings(ctx: CanvasRenderingContext2D, assets: Assets, s: Demo
   const rows: MenuRow[] = [
     { label: "Wi-Fi", icon: "wifi.png", status: s.system.wifiOn ? "< On >" : "< Off >" },
     { label: "Connected to", icon: "router.png", status: s.system.wifiOn ? "Flipper One" : "-" },
-    { label: "Visible networks", icon: "apps_animated.png", status: "7" },
+    { label: "Visible networks", icon: "apps_animated.png", status: String(labWifiNetworks().length) },
     { label: "Saved networks", icon: "folder.png", status: "3" },
     { label: "Hidden network", icon: "info_icon.png", status: "" },
   ];
@@ -1131,18 +1129,30 @@ function drawWifiScanner(ctx: CanvasRenderingContext2D, assets: Assets, s: DemoS
     text(ctx, "2.4 / 5 / 6 GHz", 128, 112, "title", C.mid, "center");
     return;
   }
-  const selected = clamp(w.selected, 0, WIFI_NETWORKS.length - 1);
+  const networks = labWifiNetworks();
+  if (networks.length === 0) {
+    text(ctx, "No networks found", 128, 66, "active", C.ink, "center");
+    text(ctx, "Add virtual APs in", 128, 84, "title", C.mid, "center");
+    text(ctx, "Desktop > Network Lab", 128, 98, "title", C.mid, "center");
+    return;
+  }
+  const selected = clamp(w.selected, 0, networks.length - 1);
   const top = 29;
-  WIFI_NETWORKS.forEach((network, index) => {
-    const rowY = top + index * 14;
+  const visible = 7;
+  const start = clamp(selected - 3, 0, Math.max(0, networks.length - visible));
+  const rows = Math.min(visible, networks.length);
+  for (let row = 0; row < rows; row += 1) {
+    const index = start + row;
+    const network = networks[index];
+    const rowY = top + row * 14;
     const isSelected = index === selected;
-    if (index < WIFI_NETWORKS.length - 1) {
+    if (row < rows - 1) {
       ruleLine(ctx, 8, 245, rowY + 13, C.divider);
     }
     if (isSelected) {
       frameChamfer(ctx, 4, rowY - 1, 247, 15, { tl: 2, tr: 2, br: 2, bl: 2 }, 1, C.white, C.black);
     }
-    const signal = networkSignal(index, w.scanRound);
+    const signal = labSignal(network, w.scanRound);
     const signalText = `${signal}%`;
     const signalW = measure(ctx, signalText, "title");
     const signalX = 244 - signalW;
@@ -1154,8 +1164,18 @@ function drawWifiScanner(ctx: CanvasRenderingContext2D, assets: Assets, s: DemoS
     }
     text(ctx, signalText, 244, rowY + 11, "title", isSelected ? C.ink : C.mid, "right");
     const maxText = signalX - (network.security !== "OPEN" ? 36 : 22) - 8;
-    text(ctx, fit(ctx, network.ssid, "title", maxText), 8, rowY + 11, "title", isSelected ? C.ink : C.ink);
-  });
+    text(ctx, fit(ctx, network.ssid, "title", maxText), 8, rowY + 11, "title", C.ink);
+  }
+  if (networks.length > visible) {
+    const trackTop = 29;
+    const trackH = 98;
+    ctx.fillStyle = g(C.rule);
+    ctx.fillRect(253, trackTop, 1, trackH);
+    const thumbH = Math.max(12, Math.round((visible / networks.length) * trackH));
+    const thumbY = trackTop + Math.round((start / (networks.length - visible)) * (trackH - thumbH));
+    ctx.fillStyle = g(C.mid);
+    ctx.fillRect(253, thumbY, 1, thumbH);
+  }
 }
 
 function drawRadio(ctx: CanvasRenderingContext2D, s: DemoState, now: number): void {
@@ -1309,6 +1329,7 @@ function drawCameraGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, co
 }
 
 function drawCamRadar(ctx: CanvasRenderingContext2D, now: number): void {
+  const cameras = labWifiCameras();
   const t = now / 1000;
   const cx = 128;
   const cy = 78;
@@ -1329,7 +1350,7 @@ function drawCamRadar(ctx: CanvasRenderingContext2D, now: number): void {
   ctx.moveTo(cx, cy);
   ctx.lineTo(cx + Math.cos(angle) * 34, cy + Math.sin(angle) * 34);
   ctx.stroke();
-  WIFI_CAMERAS.forEach((_, i) => {
+  cameras.forEach((_, i) => {
     const a = (i * 1.57 + 0.6) % (Math.PI * 2);
     const radius = 11 + (i % 3) * 10;
     const diff = Math.abs(Math.atan2(Math.sin(angle - a), Math.cos(angle - a)));
@@ -1345,7 +1366,7 @@ function drawCamRadar(ctx: CanvasRenderingContext2D, now: number): void {
   });
   text(ctx, "SCANNING FOR CAMERAS", 128, 36, "title", C.ink, "center");
   text(ctx, "PASSIVE / 2.4 + 5 + 6 GHZ", 128, 122, "title", C.mid, "center");
-  const count = Math.min(WIFI_CAMERAS.length, Math.floor(clamp((now % 4000) / 900, 0, 4)) + 1);
+  const count = Math.min(cameras.length, Math.floor(clamp((now % 4000) / 900, 0, 4)) + 1);
   text(ctx, `${count} signals`, 248, 25, "title", C.mid, "right");
 }
 
@@ -1361,8 +1382,15 @@ function drawCamDetector(ctx: CanvasRenderingContext2D, s: DemoState, now: numbe
     drawCamRadar(ctx, now);
     return;
   }
-  const selected = clamp(c.selected, 0, WIFI_CAMERAS.length - 1);
-  const cam = WIFI_CAMERAS[selected];
+  const cameras = labWifiCameras();
+  if (cameras.length === 0) {
+    text(ctx, "No camera-like devices", 128, 66, "active", C.ink, "center");
+    text(ctx, "Mark a virtual AP as camera", 128, 84, "title", C.mid, "center");
+    text(ctx, "in Desktop > Network Lab", 128, 98, "title", C.mid, "center");
+    return;
+  }
+  const selected = clamp(c.selected, 0, cameras.length - 1);
+  const cam = cameras[selected];
   if (c.detail) {
     text(ctx, fit(ctx, cam.name, "active", 236), 10, 43, "active", C.ink);
     text(ctx, fit(ctx, `${cam.kind} / ${cam.vendor} ${cam.model}`, "title", 236), 10, 55, "title", C.mid);
@@ -1380,17 +1408,31 @@ function drawCamDetector(ctx: CanvasRenderingContext2D, s: DemoState, now: numbe
     return;
   }
   const top = 29;
-  WIFI_CAMERAS.forEach((item, index) => {
-    const rowY = top + index * 19;
+  const visible = 5;
+  const start = clamp(selected - 2, 0, Math.max(0, cameras.length - visible));
+  const rows = Math.min(visible, cameras.length);
+  for (let row = 0; row < rows; row += 1) {
+    const index = start + row;
+    const item = cameras[index];
+    const rowY = top + row * 19;
     const isSelected = index === selected;
     if (isSelected) {
       frameChamfer(ctx, 4, rowY, 248, 18, { tl: 2, tr: 2, br: 2, bl: 2 }, 1, C.white, C.black);
     }
-    const color = C.ink;
-    drawCameraGlyph(ctx, 8, rowY + 3, color);
-    text(ctx, fit(ctx, item.name, isSelected ? "active" : "title", 152), 26, rowY + 13, isSelected ? "active" : "title", color);
+    drawCameraGlyph(ctx, 8, rowY + 3, C.ink);
+    text(ctx, fit(ctx, item.name, isSelected ? "active" : "title", 152), 26, rowY + 13, isSelected ? "active" : "title", C.ink);
     text(ctx, `ch${item.channel} ${item.dbm}`, 246, rowY + 13, "title", C.mid, "right");
-  });
+  }
+  if (cameras.length > visible) {
+    const trackTop = 29;
+    const trackH = 95;
+    ctx.fillStyle = g(C.rule);
+    ctx.fillRect(253, trackTop, 1, trackH);
+    const thumbH = Math.max(12, Math.round((visible / cameras.length) * trackH));
+    const thumbY = trackTop + Math.round((start / (cameras.length - visible)) * (trackH - thumbH));
+    ctx.fillStyle = g(C.mid);
+    ctx.fillRect(253, thumbY, 1, thumbH);
+  }
 }
 
 function gradeFill(grade: string): number {
@@ -1407,13 +1449,14 @@ function drawWifiSecurity(ctx: CanvasRenderingContext2D, assets: Assets, s: Demo
     return;
   }
   const w = s.apps.wifisec;
+  const audits = labWifiAudits();
   if (w.scanning) {
     const elapsed = clamp((now - w.scanStart) / 1900, 0, 1);
     drawSpinner(ctx, assets, 128, 64, now);
     text(ctx, "WLAN SECURITY AUDIT", 128, 92, "active", C.ink, "center");
     text(ctx, "Checking encryption / WPS / PMF", 128, 106, "title", C.mid, "center");
     drawGauge(ctx, 48, 114, 160, 6, elapsed);
-    text(ctx, `${Math.round(elapsed * WIFI_AUDITS.length)} / ${WIFI_AUDITS.length}`, 246, 36, "title", C.mid, "right");
+    text(ctx, `${Math.round(elapsed * audits.length)} / ${audits.length}`, 246, 36, "title", C.mid, "right");
     return;
   }
   if (w.scanRound === 0) {
@@ -1421,8 +1464,14 @@ function drawWifiSecurity(ctx: CanvasRenderingContext2D, assets: Assets, s: Demo
     text(ctx, "WPA3 / WPA2 / WPS / rogue AP", 128, 88, "title", C.mid, "center");
     return;
   }
-  const selected = clamp(w.selected, 0, WIFI_AUDITS.length - 1);
-  const audit = WIFI_AUDITS[selected];
+  if (audits.length === 0) {
+    text(ctx, "No networks to audit", 128, 66, "active", C.ink, "center");
+    text(ctx, "Add virtual APs in", 128, 84, "title", C.mid, "center");
+    text(ctx, "Desktop > Network Lab", 128, 98, "title", C.mid, "center");
+    return;
+  }
+  const selected = clamp(w.selected, 0, audits.length - 1);
+  const audit = audits[selected];
   if (w.detail) {
     text(ctx, fit(ctx, audit.ssid, "active", 176), 10, 43, "active", C.ink);
     text(ctx, `${audit.grade} / ${audit.score}`, 246, 43, "active", C.ink, "right");
@@ -1436,8 +1485,13 @@ function drawWifiSecurity(ctx: CanvasRenderingContext2D, assets: Assets, s: Demo
     return;
   }
   const top = 29;
-  WIFI_AUDITS.forEach((item, index) => {
-    const rowY = top + index * 14;
+  const visible = 7;
+  const start = clamp(selected - 3, 0, Math.max(0, audits.length - visible));
+  const rows = Math.min(visible, audits.length);
+  for (let row = 0; row < rows; row += 1) {
+    const index = start + row;
+    const item = audits[index];
+    const rowY = top + row * 14;
     const isSelected = index === selected;
     if (isSelected) {
       frameChamfer(ctx, 4, rowY - 1, 247, 15, { tl: 2, tr: 2, br: 2, bl: 2 }, 1, C.white, C.black);
@@ -1449,7 +1503,17 @@ function drawWifiSecurity(ctx: CanvasRenderingContext2D, assets: Assets, s: Demo
     const maxLabel = 244 - rightW - 30;
     text(ctx, fit(ctx, item.ssid, isSelected ? "active" : "title", maxLabel), 28, rowY + 11, isSelected ? "active" : "title", C.ink);
     text(ctx, right, 245, rowY + 11, "title", C.ink, "right");
-  });
+  }
+  if (audits.length > visible) {
+    const trackTop = 29;
+    const trackH = 98;
+    ctx.fillStyle = g(C.rule);
+    ctx.fillRect(253, trackTop, 1, trackH);
+    const thumbH = Math.max(12, Math.round((visible / audits.length) * trackH));
+    const thumbY = trackTop + Math.round((start / (audits.length - visible)) * (trackH - thumbH));
+    ctx.fillStyle = g(C.mid);
+    ctx.fillRect(253, thumbY, 1, thumbH);
+  }
 }
 
 function fpvTag(
@@ -1931,7 +1995,7 @@ function drawSwitcher(ctx: CanvasRenderingContext2D, assets: Assets, s: DemoStat
 
   frameChamfer(ctx, 32, 34, 192, 76, { tl: 5, tr: 5, br: 5, bl: 5 }, 2, C.white, C.black);
   fillChamfer(ctx, 34, 36, 188, 16, { tl: 3, tr: 3 }, C.black);
-  const title = item === "home" ? "Home" : APPS.find((app) => app.id === item)?.name ?? item;
+  const title = item === "home" ? "Home" : findAppMeta(item)?.name ?? item;
   text(ctx, fit(ctx, title, "title", 172), 42, 49, "title", C.white);
 
   if (item === "home") {
@@ -1940,7 +2004,7 @@ function drawSwitcher(ctx: CanvasRenderingContext2D, assets: Assets, s: DemoStat
     text(ctx, fit(ctx, `${profileMeta(s.activeProfile).name} profile`, "title", 164), 44, 86, "title", C.mid);
     text(ctx, "Home screen", 44, 98, "title", C.mid);
   } else {
-    const meta = APPS.find((app) => app.id === item);
+    const meta = findAppMeta(item);
     if (meta) {
       drawIcon(ctx, assets, meta.icon, 44, 58, 14);
       text(ctx, fit(ctx, meta.name, "active", 158), 64, 70, "active", C.ink);
@@ -1992,6 +2056,26 @@ function drawBoot(ctx: CanvasRenderingContext2D, s: DemoState, now: number): voi
 // Frame orchestration and amber blitter
 // ---------------------------------------------------------------------------
 
+function drawLocalApp(ctx: CanvasRenderingContext2D, app: AppId): void {
+  const meta = findAppMeta(app);
+  const local = getLocalApp(app);
+  drawBreadcrumb(ctx, "< Apps > Local app");
+  if (!local) {
+    text(ctx, fit(ctx, meta?.name ?? "Local app", "active", 236), 10, 45, "active", C.ink);
+    text(ctx, "App file removed from ~/Apps", 10, 64, "title", C.mid);
+    text(ctx, "Install it again in Desktop Mode", 10, 78, "title", C.mid);
+    return;
+  }
+  text(ctx, fit(ctx, local.name, "active", 236), 10, 45, "active", C.ink);
+  text(ctx, fit(ctx, local.kindLabel, "title", 236), 10, 58, "title", C.mid);
+  ruleLine(ctx, 10, 246, 65, C.divider);
+  drawPair(ctx, "File", `~/Apps/${local.fileName}`, 78);
+  drawPair(ctx, "Size", formatBytes(local.size), 90);
+  drawPair(ctx, "SHA-256", `${local.sha256.slice(0, 12)}...`, 102);
+  text(ctx, fit(ctx, "Installed in ~/Apps", "title", 236), 10, 116, "title", C.mid);
+  text(ctx, fit(ctx, "ARM64 app - runs on Flipper One", "title", 236), 10, 127, "title", C.mid);
+}
+
 function drawScreen(ctx: CanvasRenderingContext2D, s: DemoState, now: number, assets: Assets): void {
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, W, H);
@@ -2031,6 +2115,8 @@ function drawScreen(ctx: CanvasRenderingContext2D, s: DemoState, now: number, as
       drawCustomApp(ctx, s, route.app, now);
     } else if (isLabApp(route.app)) {
       drawLabApp(ctx, s, route.app, now);
+    } else if (isLocalAppId(route.app)) {
+      drawLocalApp(ctx, route.app);
     } else {
     switch (route.app) {
       case "hello":

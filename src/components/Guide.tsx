@@ -168,8 +168,10 @@ export function Guide(): ReactElement {
                 <strong>Desktop Mode</strong>
                 <p>
                   Opens a monitor over USB-C DP Alt. Drag windows, use the dock:
-                  Files, Terminal, Browser, MPV, Software manager, System Monitor,
-                  Notes and Settings.
+                  Files, Terminal, Browser, MPV, Software manager, Network Lab,
+                  System Monitor, Notes and Settings. Create, upload and delete
+                  files in Files, add or remove AppImages and FlipCTL scripts in
+                  Software, and define the virtual access points in Network Lab.
                 </p>
               </div>
             </li>
@@ -189,7 +191,8 @@ export function Guide(): ReactElement {
                 <strong>Wi-Fi Cam Detector</strong>
                 <p>
                   VIEW or RUN starts the passive radar scan. OK opens camera
-                  details for each of the five signals.
+                  details for each signal; network and camera flags come from
+                  Desktop Mode → Network Lab.
                 </p>
               </div>
             </li>

@@ -10,9 +10,7 @@ import {
   PING_TARGETS,
   RADIO_STATIONS,
   SPEED_SERVERS,
-  WIFI_AUDITS,
-  WIFI_CAMERAS,
-  WIFI_NETWORKS,
+  findAppMeta,
   installedApps,
 } from "./data";
 import type { AppMeta } from "./data";
@@ -47,6 +45,8 @@ import { createBootProfiles, createBootState, handleBootKey, tickBootModes } fro
 import { builtinModule } from "./builtin";
 import type { BuiltinScreen } from "./builtin";
 import { createCustomState, createCustomStates, isCustomApp } from "./custom/registry";
+import { labSignal, labWifiAudits, labWifiCameras, labWifiNetworks } from "./networkLab";
+import { formatBytes, getLocalApp, isLocalAppId } from "./vfs";
 import {
   customOnBack,
   customOnKey,
@@ -90,10 +90,11 @@ function stepBacklight(current: number, direction: number): number {
   return BACKLIGHT_STEPS[(index + direction + BACKLIGHT_STEPS.length) % BACKLIGHT_STEPS.length];
 }
 
-export const APP_FILTER_LABELS = ["All", "Network", "Media", "System", "Tools", "Games", "Custom Apps"] as const;
+export const APP_FILTER_LABELS = ["All", "Network", "Media", "System", "Tools", "Games", "Custom Apps", "Local Apps"] as const;
 
 /** Topic bucket used by the Apps category filter. Custom apps also match the separate Custom Apps filter. */
 export function appCategory(app: AppMeta): number {
+  if (isLocalAppId(app.id)) return 7;
   if (isCustomApp(app.id)) {
     const hay = `${app.id.slice("custom:".length)} ${app.name} ${app.description}`.toLowerCase();
     if (/(game|tic[- ]?tac|lights[- ]?out|memory|snake|dice|coin|puzzle|maze|sudoku|chess|pong|breakout|random|picker)/.test(hay)) return 5;
@@ -137,6 +138,7 @@ export function filteredApps(state: DemoState): AppMeta[] {
   const list = installedApps(state.removedApps);
   if (filter === 0) return list;
   if (filter === 6) return list.filter((app) => isCustomApp(app.id));
+  if (filter === 7) return list.filter((app) => isLocalAppId(app.id));
   return list.filter((app) => appCategory(app) === filter);
 }
 
@@ -318,6 +320,7 @@ export function softLabels(state: DemoState): string[] {
     return builtinModule.soft(state, route.name, state.toast?.until ?? 0);
   }
   if (route.name === "app") {
+    if (isLocalAppId(route.app)) return ["Close", "Info", "Power", "", "Info"];
     if (isCustomApp(route.app)) return customSoftLabels(route.app);
     if (isLabApp(route.app)) return labSoftLabels(state, route.app, state.toast?.until ?? 0);
     const a = state.apps;
@@ -407,7 +410,7 @@ export function screenTitle(state: DemoState): string {
   if (state.powered === "installer") return "Installer";
   const route = state.route;
   if (route.name === "app") {
-    return `App: ${APPS.find((app) => app.id === route.app)?.name ?? route.app}`;
+    return `App: ${findAppMeta(route.app)?.name ?? route.app}`;
   }
   const titles: Record<Exclude<Screen["name"], "app">, string> = {
     home: "Home",
@@ -491,6 +494,14 @@ function openApp(state: DemoState, app: AppId, now: number): DemoState {
       next = withToast({ ...next, apps: { ...next.apps, wifisec: { ...w, detail: false } } }, "Wi-Fi is off", now);
     }
   }
+  if (app === "wifi") {
+    const w = next.apps.wifi;
+    if (state.system.wifiOn && !w.scanning) {
+      next = { ...next, apps: { ...next.apps, wifi: { ...w, scanning: true, scanStart: now } } };
+    } else if (!state.system.wifiOn) {
+      next = withToast(next, "Wi-Fi is off", now);
+    }
+  }
   if (app === "netscan") {
     const w = next.apps.netscan;
     if (!w.scanning && w.scanRound === 0 && w.page === "hosts") {
@@ -508,6 +519,27 @@ function openApp(state: DemoState, app: AppId, now: number): DemoState {
   return next;
 }
 
+function localAppInfoModal(state: DemoState, app: AppId): DemoState {
+  const meta = findAppMeta(app);
+  const local = getLocalApp(app);
+  if (!local) {
+    return withModal(state, {
+      title: meta?.name ?? "Local app",
+      lines: ["The app file is no longer in ~/Apps.", "Install it again in Desktop Mode > Software."],
+    });
+  }
+  return withModal(state, {
+    title: local.name,
+    lines: [
+      `Type: ${local.kindLabel}`,
+      `File: ~/Apps/${local.fileName}`,
+      `Size: ${formatBytes(local.size)}`,
+      `SHA-256: ${local.sha256.slice(0, 16)}...`,
+      ...splitLines("Installed in ~/Apps. ARM64 apps run on Flipper One; this browser study manages the file.", 26),
+    ],
+  });
+}
+
 function appInfo(state: DemoState): DemoState {
   const route = state.route;
   if (route.name !== "apps") return state;
@@ -519,6 +551,7 @@ function appInfo(state: DemoState): DemoState {
       lines: ["No apps in this category.", "Press VIEW to change the filter."],
     });
   }
+  if (isLocalAppId(app.id)) return localAppInfoModal(state, app.id);
   return withModal(state, {
     title: app.name,
     lines: [
@@ -884,7 +917,7 @@ function switchTo(state: DemoState, item: "home" | AppId, now: number): DemoStat
       next = { ...next, apps: { ...next.apps, sysmon: { ...next.apps.sysmon, refreshedAt: now } } };
     }
   }
-  const label = item === "home" ? "Home" : APPS.find((a) => a.id === item)?.name ?? item;
+  const label = item === "home" ? "Home" : findAppMeta(item)?.name ?? item;
   return withToast(next, label, now, 900);
 }
 
@@ -894,7 +927,7 @@ function killSelectedApp(state: DemoState, now: number): DemoState {
   if (item === "home") {
     return withToast(state, "Home cannot be closed", now, 1000);
   }
-  const app = APPS.find((a) => a.id === item);
+  const app = findAppMeta(item);
   const openApps = state.openApps.filter((id) => id !== item);
   let apps = state.apps;
   if (item === "ping") {
@@ -1215,6 +1248,10 @@ function handleSoft(state: DemoState, slot: number, now: number): DemoState {
     case "app": {
       const app = route.app;
       const appStates = state.apps;
+      if (isLocalAppId(app)) {
+        if (slot === 1 || slot === 4) return localAppInfoModal(state, app);
+        return state;
+      }
       if (isCustomApp(app)) {
         if (slot === 1) return customOnKey(state, app, "view", now) ?? state;
         if (slot === 3) return customOnKey(state, app, "edit", now) ?? state;
@@ -1373,6 +1410,9 @@ function primaryAction(state: DemoState, now: number): DemoState {
   }
   if (route.name === "app" && isLabApp(route.app)) {
     return labOnPrimary(state, route.app, now) ?? state;
+  }
+  if (route.name === "app" && isLocalAppId(route.app)) {
+    return localAppInfoModal(state, route.app);
   }
 
   switch (route.name) {
@@ -1580,8 +1620,10 @@ function primaryAction(state: DemoState, now: number): DemoState {
           const w = apps.wifi;
           if (!state.system.wifiOn) return withToast(state, "Enable Wi-Fi in Network", now);
           if (w.scanning) return withToast(state, "Scan in progress", now, 900);
-          const network = WIFI_NETWORKS[w.selected];
-          const signal = networkSignal(w.selected, w.scanRound);
+          const networks = labWifiNetworks();
+          const network = networks[Math.min(w.selected, Math.max(0, networks.length - 1))];
+          if (!network) return withToast(state, "No networks - add virtual APs in Desktop Network Lab", now, 1600);
+          const signal = labSignal(network, w.scanRound);
           return withModal(state, {
             title: network.ssid,
             lines: [
@@ -1686,12 +1728,6 @@ function primaryAction(state: DemoState, now: number): DemoState {
   }
 }
 
-export function networkSignal(index: number, scanRound: number): number {
-  const network = WIFI_NETWORKS[index];
-  const drift = ((scanRound * 17 + index * 9) % 9) - 4;
-  return Math.max(12, Math.min(99, network.base + drift));
-}
-
 export function networkSignalDbm(signal: number): number {
   return Math.round(-30 - (100 - signal) * 0.65);
 }
@@ -1781,20 +1817,23 @@ function adjustLeftRight(state: DemoState, direction: -1 | 1, now: number): Demo
     }
     if (route.app === "wifi") {
       const w = state.apps.wifi;
-      if (w.scanning || !state.system.wifiOn) return state;
-      const selected = (w.selected + direction + WIFI_NETWORKS.length) % WIFI_NETWORKS.length;
+      const networks = labWifiNetworks();
+      if (w.scanning || !state.system.wifiOn || networks.length === 0) return state;
+      const selected = (w.selected + direction + networks.length) % networks.length;
       return { ...state, apps: { ...state.apps, wifi: { ...w, selected } } };
     }
     if (route.app === "camdetect") {
       const c = state.apps.camdetect;
-      if (c.scanning || c.detail || !state.system.wifiOn) return state;
-      const selected = (c.selected + direction + WIFI_CAMERAS.length) % WIFI_CAMERAS.length;
+      const cameras = labWifiCameras();
+      if (c.scanning || c.detail || !state.system.wifiOn || cameras.length === 0) return state;
+      const selected = (c.selected + direction + cameras.length) % cameras.length;
       return { ...state, apps: { ...state.apps, camdetect: { ...c, selected } } };
     }
     if (route.app === "wifisec") {
       const w = state.apps.wifisec;
-      if (w.scanning || w.detail || !state.system.wifiOn) return state;
-      const selected = (w.selected + direction + WIFI_AUDITS.length) % WIFI_AUDITS.length;
+      const audits = labWifiAudits();
+      if (w.scanning || w.detail || !state.system.wifiOn || audits.length === 0) return state;
+      const selected = (w.selected + direction + audits.length) % audits.length;
       return { ...state, apps: { ...state.apps, wifisec: { ...w, selected } } };
     }
     if (route.app === "fpv") {
@@ -1847,8 +1886,9 @@ function moveVertical(state: DemoState, delta: -1 | 1, now: number): DemoState {
       }
       case "wifi": {
         const w = apps.wifi;
-        if (!state.system.wifiOn || w.scanning) return state;
-        const selected = (w.selected + delta + WIFI_NETWORKS.length) % WIFI_NETWORKS.length;
+        const networks = labWifiNetworks();
+        if (!state.system.wifiOn || w.scanning || networks.length === 0) return state;
+        const selected = (w.selected + delta + networks.length) % networks.length;
         return { ...state, apps: { ...apps, wifi: { ...w, selected } } };
       }
       case "radio": {
@@ -1878,14 +1918,16 @@ function moveVertical(state: DemoState, delta: -1 | 1, now: number): DemoState {
       }
       case "camdetect": {
         const c = apps.camdetect;
-        if (c.scanning || c.detail || !state.system.wifiOn) return state;
-        const selected = (c.selected + delta + WIFI_CAMERAS.length) % WIFI_CAMERAS.length;
+        const cameras = labWifiCameras();
+        if (c.scanning || c.detail || !state.system.wifiOn || cameras.length === 0) return state;
+        const selected = (c.selected + delta + cameras.length) % cameras.length;
         return { ...state, apps: { ...apps, camdetect: { ...c, selected } } };
       }
       case "wifisec": {
         const w = apps.wifisec;
-        if (w.scanning || w.detail || !state.system.wifiOn) return state;
-        const selected = (w.selected + delta + WIFI_AUDITS.length) % WIFI_AUDITS.length;
+        const audits = labWifiAudits();
+        if (w.scanning || w.detail || !state.system.wifiOn || audits.length === 0) return state;
+        const selected = (w.selected + delta + audits.length) % audits.length;
         return { ...state, apps: { ...apps, wifisec: { ...w, selected } } };
       }
       case "fpv": {
@@ -1961,7 +2003,7 @@ export function demoReducer(state: DemoState, action: DemoAction): DemoState {
         ? [...state.removedApps, action.id]
         : state.removedApps.filter((id) => id !== action.id);
       const openApps = removing ? state.openApps.filter((id) => id !== action.id) : state.openApps;
-      const name = APPS.find((app) => app.id === action.id)?.name ?? action.id;
+      const name = findAppMeta(action.id)?.name ?? action.id;
       return withToast(
         { ...state, removedApps, openApps },
         `${name} ${removing ? "removed" : "installed"}`,
@@ -2195,16 +2237,20 @@ export function demoReducer(state: DemoState, action: DemoAction): DemoState {
       }
 
       if (next.powered === "on" && next.apps.wifi.scanning && now >= next.apps.wifi.scanStart + 1500) {
+        const networks = labWifiNetworks();
         const scanRound = next.apps.wifi.scanRound + 1;
+        const selected = Math.min(next.apps.wifi.selected, Math.max(0, networks.length - 1));
         next = withToast(
           {
             ...next,
             apps: {
               ...next.apps,
-              wifi: { ...next.apps.wifi, scanning: false, scanRound },
+              wifi: { ...next.apps.wifi, scanning: false, scanRound, selected },
             },
           },
-          "Scan complete · 7 networks",
+          networks.length === 0
+            ? "No networks - add virtual APs in Desktop Network Lab"
+            : `Scan complete · ${networks.length} network${networks.length === 1 ? "" : "s"}`,
           now,
           1400,
         );
@@ -2216,16 +2262,20 @@ export function demoReducer(state: DemoState, action: DemoAction): DemoState {
         next.apps.camdetect.scanning &&
         now >= next.apps.camdetect.scanStart + 1700
       ) {
+        const cameras = labWifiCameras();
         const scanRound = next.apps.camdetect.scanRound + 1;
+        const selected = Math.min(next.apps.camdetect.selected, Math.max(0, cameras.length - 1));
         next = withToast(
           {
             ...next,
             apps: {
               ...next.apps,
-              camdetect: { ...next.apps.camdetect, scanning: false, scanRound },
+              camdetect: { ...next.apps.camdetect, scanning: false, scanRound, selected },
             },
           },
-          `Scan complete · ${WIFI_CAMERAS.length} cameras`,
+          cameras.length === 0
+            ? "Scan complete · no camera-like APs"
+            : `Scan complete · ${cameras.length} camera${cameras.length === 1 ? "" : "s"}`,
           now,
           1400,
         );
@@ -2237,16 +2287,19 @@ export function demoReducer(state: DemoState, action: DemoAction): DemoState {
         next.apps.wifisec.scanning &&
         now >= next.apps.wifisec.scanStart + 1900
       ) {
+        const audits = labWifiAudits();
+        const risks = audits.filter((audit) => audit.level === "risk").length;
         const scanRound = next.apps.wifisec.scanRound + 1;
+        const selected = Math.min(next.apps.wifisec.selected, Math.max(0, audits.length - 1));
         next = withToast(
           {
             ...next,
             apps: {
               ...next.apps,
-              wifisec: { ...next.apps.wifisec, scanning: false, scanRound },
+              wifisec: { ...next.apps.wifisec, scanning: false, scanRound, selected },
             },
           },
-          "Audit complete · 2 high risk",
+          risks === 0 ? "Audit complete · no high risk" : `Audit complete · ${risks} high risk`,
           now,
           1400,
         );

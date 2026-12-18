@@ -68,7 +68,7 @@ and software were still pre-production.
 | 5G Modem built-in app (ModemManager, antenna metrics, SIM/eSIM) | Official prototype | Full | App under Network/Apps. |
 | Operation modes: off, MCU/power bank, boot menu, Linux | Official | Full | Off, MCU/power-bank, boot menu and Linux are interactive. |
 | MCU A/B firmware slots and rollback | Official | Info | Described in build docs; not interactive. |
-| Desktop Mode over USB-C DisplayPort | Official | Full | Dark/orange desktop with the official Flipper splash logo bottom right, full-width dock with logo launcher glyph, log terminal and teal system monitor open at boot; fullscreen via button/F, Esc exits. Includes files, browser, notes with export, settings, software manager with search/filter, MPV with speed/loop/seek, window snapping, app search, calendar popover, notification center, window overview and shortcut help. |
+| Desktop Mode over USB-C DisplayPort | Official | Full | Dark/orange desktop with the official Flipper splash logo bottom right, full-width dock with logo launcher glyph, log terminal and teal system monitor open at boot; fullscreen via button/F, Esc exits. Includes a persistent virtual file manager (create, upload, rename, delete, drag-drop, notes open/save), browser, notes with export, settings, software manager with search/filter plus local AppImage/FlipCTL script install and removal, Network Lab (virtual Wi-Fi APs), MPV with speed/loop/seek, window snapping, app search, calendar popover, notification center, window overview and shortcut help. |
 
 ## 3. Network and security features
 
@@ -82,8 +82,8 @@ and software were still pre-production.
 | Passive/active LAN discovery (ARP/ND, DHCP, VLAN, services) | Official design | Partial | Network Scanner host list, details, passive monitor. |
 | USB Wi-Fi/Ethernet adapter with MAC proxying | Official design | Info | Described, not interactive. |
 | Wi-Fi monitor mode / PMKID capture | Demonstrated on prototype | Not simulated | Simulation only; no live capture features. |
-| Wi-Fi Scanner app | Official catalog | Full | Simulated AP list, signals, details. |
-| Wi-Fi Cam Detector / WLAN Security audit | Community demo concepts | Full | Original lab simulations; no offensive functions. |
+| Wi-Fi Scanner app | Official catalog | Full | Reads the APs defined in Desktop Mode → Network Lab; virtual signal drift, scrolling list, empty state when the lab is empty. No host Wi-Fi scan. |
+| Wi-Fi Cam Detector / WLAN Security audit | Community demo concepts | Full | Derived from the same virtual lab APs (security, WPS and camera flags); no offensive functions, no host scan. |
 | Network Scanner app | Campaign promise (not in public catalog) | Full | Simulated discovery + passive log; no real packets. |
 | Ping, Speed Test, Browser apps | Official catalog | Full | Mock targets/servers/pages. |
 | Tor node / multi-service demo | Demonstrated | Planned | Not simulated. |
@@ -177,8 +177,8 @@ example. Every app under [`apps/`](../apps/README.md) is a normal custom app
 | 3 | Clock and calendar popover | Desktop Mode | Full date, ISO week, uptime and Night Light quick toggle. |
 | 4 | Notification center | Desktop Mode | Unread badge, timestamped history of desktop actions and Clear all. |
 | 5 | Window overview | Desktop Mode | Focus/Open, Minimize and Close for every window plus Show desktop. |
-| 6 | Expanded terminal commands | Desktop Mode | `date`, `uptime`, `whoami`, `pwd`, `ls`, `cat`, `free -h`, `df -h`, `ip a`, `history`, `theme`, `open <app>`. |
-| 7 | Software search and category filters | Desktop Mode | Live search, category chips with counts and empty state across all 86 apps. |
+| 6 | Expanded terminal commands | Desktop Mode | `date`, `uptime`, `whoami`, `pwd`, `ls`, `cat`, `mkdir`, `touch`, `rm`, `free -h`, `df -h`, `ip a`, `history`, `theme`, `wifi scan` (virtual lab), `open <app>`. |
+| 7 | Software search and category filters | Desktop Mode | Live search, category chips with counts and empty state across all 86 apps, plus local AppImage/FlipCTL script install and removal. |
 | 8 | MPV controls | Desktop Mode | Playback speed 0.5x–2x, loop toggle and clickable seek bar. |
 | 9 | Notes enhancements | Desktop Mode | Live word/character/line counts and `.txt` export. |
 | 10 | Keyboard shortcuts help | Desktop Mode | `?` or top-bar button opens the shortcut list. |
@@ -188,7 +188,7 @@ example. Every app under [`apps/`](../apps/README.md) is a normal custom app
 | 14 | Hotspot toggle | Handheld OpenUI | Quick Settings and Routing row with simulated AP name and client count. |
 | 15 | VPN toggle | Handheld OpenUI | Quick Settings, Routing and Router dashboard share one simulated WireGuard state. |
 | 16 | Firewall toggle | Handheld OpenUI | Quick Settings, Routing and Router dashboard share one simulated default-drop policy. |
-| 17 | Apps category filter | Handheld OpenUI | VIEW cycles All, Network, Media, System, Tools, Games and Custom Apps (all 51 `/apps` apps). |
+| 17 | Apps category filter | Handheld OpenUI | VIEW cycles All, Network, Media, System, Tools, Games, Custom Apps (all 51 `/apps` apps) and Local Apps (installed from `~/Apps`). |
 | 18 | Notification history | Handheld OpenUI | Quick Settings → Notifications lists recent toasts with timestamps, even when DND hid them. |
 | 19 | Sleep timer | TV Media Box | Off/1/5/15/30 min with countdown badge and automatic stop. |
 | 20 | Subtitles | TV Media Box | Off/English/German with timed mock captions in the player. |
@@ -223,4 +223,22 @@ apps and `example-counter` the demo lists **86 working apps**. The handheld
   photos. Official artwork is limited to the MIT-licensed Flipper One device
   render and the documented desktop wallpaper mark (see [LEGAL.md](LEGAL.md)
   and [ASSET_SOURCES.md](../ASSET_SOURCES.md)).
+- Real execution of uploaded AppImages or FlipCTL scripts: files are validated,
+  stored in the virtual `~/Apps` and listed on the handheld, but never run.
+- Host Wi-Fi scanning: Network Lab APs are the only networks the demo sees.
 - Any account system, backend, database, analytics or outbound network calls.
+
+## 10. Local files, local apps and virtual Wi-Fi lab
+
+These extend the existing Desktop Mode and handheld apps without any backend
+or real hardware access. Both stores live in browser `localStorage` and can be
+reset from their UI (Network Lab Reset/Clear; delete files in Files).
+
+| Feature | Where | What it does |
+| --- | --- | --- |
+| Persistent virtual file system | Desktop → Files | Create file/folder, upload, rename, delete with confirmation, drag-drop upload, preview; text files open in Notes and Save writes back. Terminal `ls`, `cat`, `mkdir`, `touch`, `rm` share the same store. |
+| Local app install | Desktop → Software | Upload or drop `.AppImage` (ELF + `AI\x01`/`AI\x02` magic) or `.fap.py/.fap.js/.fap.lua/.fap.sh` with a `# /// flipctl` manifest block. Shows size, SHA-256 and source path; invalid files are rejected with a message. |
+| Local app management | Desktop → Software → Local Apps | Lists installed local apps, shows details and removes them by deleting the file from `~/Apps`. |
+| Handheld local apps | Handheld → Apps → Local Apps | Local app appears in the app list, has an info page (type, file, size, SHA-256), app-switcher card and works with app kill. A note states that ARM64 execution belongs to the real device. |
+| Virtual Wi-Fi lab | Desktop → Network Lab | Add, edit, delete, clear or reset virtual access points (SSID, security, band, channel, base signal, WPS, camera-like flag). Persisted in the browser. |
+| Lab-driven handheld scans | Wi-Fi Scanner, WLAN Security, Wi-Fi Cam Detector | Read only the lab APs with virtual signal drift, scrolling lists, empty states and dynamic scan toasts. The Wi-Fi settings row shows the live AP count; `wifi scan` in Terminal reads the same lab. |

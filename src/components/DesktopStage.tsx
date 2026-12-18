@@ -1,7 +1,45 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from "react";
-import { APPS, OS_PROFILES } from "../flipper/data";
+import { APPS, OS_PROFILES, findAppMeta, localAppMeta } from "../flipper/data";
 import type { AppId } from "../flipper/types";
+import {
+  LAB_BANDS,
+  LAB_CHANNELS,
+  addLabAp,
+  clearLab,
+  getLabAps,
+  labSignal,
+  removeLabAp,
+  resetLab,
+  signalDbm,
+  subscribeLab,
+  updateLabAp,
+} from "../flipper/networkLab";
+import type { LabAp, LabApInput, LabBand, LabSecurity } from "../flipper/networkLab";
+import {
+  APPS_DIR,
+  HOME_DIR,
+  README_TEXT,
+  baseName,
+  createFolder,
+  createTextFile,
+  deleteEntry,
+  entryDetail,
+  fileTypeLabel,
+  formatBytes,
+  getVfsSnapshot,
+  installAppFiles,
+  listDir,
+  localAppList,
+  parentDir,
+  removeLocalApp,
+  renameEntry,
+  resolveVfsPath,
+  subscribeVfs,
+  uploadFilesToDir,
+  writeTextFile,
+} from "../flipper/vfs";
+import type { LocalAppInfo, VfsEntry, VfsSnapshot } from "../flipper/vfs";
 import "../external.css";
 import "../desktop-extra.css";
 
@@ -11,6 +49,7 @@ export type WindowId =
   | "browser"
   | "video"
   | "software"
+  | "netlab"
   | "monitor"
   | "notes"
   | "settings";
@@ -45,6 +84,20 @@ interface DeskNotification {
   read: boolean;
 }
 
+interface NotesDoc {
+  path: string | null;
+  name: string;
+  content: string;
+}
+
+function useVfs(): VfsSnapshot {
+  return useSyncExternalStore(subscribeVfs, getVfsSnapshot, getVfsSnapshot);
+}
+
+function useLabAps(): LabAp[] {
+  return useSyncExternalStore(subscribeLab, getLabAps, getLabAps);
+}
+
 type DeskOverlay = "calendar" | "notifications" | "overview" | "search" | "help";
 
 type GlyphId = WindowId | "home" | "trash" | "readme" | "search" | "bell" | "overview" | "help";
@@ -57,14 +110,15 @@ const WORK_Y = TOP_H;
 const WORK_H = SCREEN_H - TOP_H - DOCK_H;
 
 const INITIAL_WINDOWS: Record<WindowId, WindowState> = {
-  files: { x: 54, y: 34, w: 292, h: 190, open: false, minimized: false, z: 1, maximized: false },
+  files: { x: 46, y: 28, w: 304, h: 206, open: false, minimized: false, z: 1, maximized: false },
   terminal: { x: 4, y: 28, w: 250, h: 210, open: true, minimized: false, z: 9, maximized: false },
   browser: { x: 86, y: 30, w: 322, h: 206, open: false, minimized: false, z: 3, maximized: false },
   monitor: { x: 258, y: 22, w: 218, h: 172, open: true, minimized: false, z: 8, maximized: false },
   notes: { x: 128, y: 38, w: 288, h: 200, open: false, minimized: false, z: 5, maximized: false },
   settings: { x: 150, y: 46, w: 256, h: 196, open: false, minimized: false, z: 6, maximized: false },
   video: { x: 116, y: 28, w: 300, h: 222, open: false, minimized: false, z: 7, maximized: false },
-  software: { x: 100, y: 28, w: 312, h: 216, open: false, minimized: false, z: 8, maximized: false },
+  software: { x: 92, y: 26, w: 330, h: 228, open: false, minimized: false, z: 8, maximized: false },
+  netlab: { x: 84, y: 24, w: 330, h: 228, open: false, minimized: false, z: 7, maximized: false },
 };
 
 const WINDOW_TITLES: Record<WindowId, string> = {
@@ -73,222 +127,10 @@ const WINDOW_TITLES: Record<WindowId, string> = {
   browser: "Chromium — handheld.local",
   video: "MPV — Video Player",
   software: "Software — App Manager",
+  netlab: "Network Lab — Virtual Wi-Fi",
   monitor: "System Monitor",
   notes: "Notes",
   settings: "Desktop Settings",
-};
-
-const README_TEXT = `FLIPPER ONE DEMO / DESKTOP MODE
-===============================
-USB-C DisplayPort Alt Mode drives this 16:10 monitor.
-Use your mouse or touch here; the handheld keeps Handheld OS on its own screen.
-
-Profiles on the boot menu:
-  01 Normal        Handheld OS with every app
-  02 Desktop Mode  Full desktop on an external monitor
-  03 TV Media Box  HDMI 2.1 + CEC, Kodi / Plex / Chromium
-  04 Router        Multi-WAN gateway, failover, hotspot, WireGuard
-  05 No Graphics   Minimal Linux with video hardware disabled
-  06 Minimal       Small base system for the CLI
-
-Desktop tips:
-  - Drag windows by the title bar
-  - Double-click a title bar to maximize
-  - Alt+Left/Right snaps the active window; Alt+Up maximizes; Alt+Down restores
-  - Ctrl+Space (or the dock launcher) searches desktop apps; ? shows shortcuts
-  - Dock: Files, Terminal, Browser, Video (MPV), Software, Monitor, Notes, Settings
-  - Software lists all ${APPS.length} catalog apps; click Installed to remove or add them
-  - Try 'handheld-os', 'profiles', '5g', 'sdr' or 'btrfs-show-space' in Terminal
-  - Everything here is a simulation for the web demo.
-`;
-
-const FILE_SYSTEM: Record<string, Array<{ name: string; kind: "folder" | "file"; meta: string; content?: string }>> = {
-  "/home/lab": [
-    { name: "FPV Captures", kind: "folder", meta: "Folder · 3 items" },
-    { name: "Notes", kind: "folder", meta: "Folder · 2 items" },
-    { name: "Pictures", kind: "folder", meta: "Folder · 3 items" },
-    {
-      name: "wifi-audit.json",
-      kind: "file",
-      meta: "4.2 KB · JSON",
-      content: `{
-  "profile": "Desktop Mode",
-  "networks": 7,
-  "high_risk": 2,
-  "findings": [
-    { "ssid": "Cafe-Guest", "grade": "D", "issue": "Open + WPS" },
-    { "ssid": "Home-2019", "grade": "C", "issue": "WPA2 + WPS pin" }
-  ]
-}`,
-    },
-    {
-      name: "fpv-scan.csv",
-      kind: "file",
-      meta: "1.1 KB · CSV",
-      content: `channel,mhz,dbm,snr,carrier
-R1,5658,-44,31,RACER 01
-F4,5800,-58,23,FREESTYLE 02
-E2,5665,-71,14,TINY WHOOP
-R7,5880,-65,18,DRONE CAM 07`,
-    },
-    {
-      name: "profiles.txt",
-      kind: "file",
-      meta: "0.9 KB · Text",
-      content: `HANDHELD OS / PROFILES & SNAPSHOTS
-=================================
-Stock profiles (Btrfs subvolumes):
-  Normal         Handheld OS with every app
-  Desktop Mode   Debian/KDE desktop over USB-C DisplayPort
-  TV Media Box   HDMI 2.1 + CEC, Kodi / Plex / Chromium
-  Router         Multi-WAN gateway, failover, WireGuard
-  No Graphics    Minimal Linux with video hardware disabled
-  Minimal        Small base system, no extras
-
-Shared between profiles: /home, /var/log, /var/cache, /boot
-Snapshots are read-only restore points and are not bootable.
-Stock snapshots: Desktop_stock, Router_stock, TV-Media-Box_stock,
-                 No_Graphics_stock, Minimal_stock
-
-CLI helpers: list-profile, create-profile, delete-profile,
-rename-profile, check-profile, btrfs-show-space, boot-profile`,
-    },
-    {
-      name: "router.conf",
-      kind: "file",
-      meta: "0.4 KB · Config",
-      content: `# /etc/router/router.conf (simulation)
-[wan]
-uplinks = eth0, wwan0, wlan0
-metric = 10, 20, 30
-failover = automatic
-
-[lan]
-bridge = br0
-address = 192.168.1.1/24
-dhcp = enabled
-hotspot_ap = wlan0
-
-[vpn]
-provider = wireguard
-mode = leak-proof
-dns = tunnel
-ipv6 = tunnel
-
-[firewall]
-zone_wan = drop-inbound
-zone_lan = accept
-adblock = enabled`,
-    },
-    {
-      name: "openui-apps.toml",
-      kind: "file",
-      meta: "1.4 KB · TOML",
-      content: `# OpenUI app catalog (simulation snippet)
-# Source: open app catalog (MIT)
-
-[catalog]
-installed = ${APPS.length}
-categories = ["Network", "SDR", "Media", "USB", "System", "Games", "Runtimes", "Test Tools"]
-
-[[app]]
-name = "Browser"
-runtime = "Rust · WebKit"
-
-[[app]]
-name = "FPV Receiver"
-runtime = "Rust · SDR · MT7921"
-
-[[app]]
-name = "Radio Detector"
-runtime = "Rust · SDR · MT7921"
-
-[[app]]
-name = "Doom"
-runtime = "Rust · SDL"
-
-[[app]]
-name = "Python Runtime"
-runtime = "Python 3 · OpenUI"
-
-[[app]]
-name = "JavaScript Runtime"
-runtime = "QuickJS · OpenUI"
-
-[[app]]
-name = "USB Analyzer"
-runtime = "Python · usbmon"`,
-    },
-    {
-      name: "power-report.txt",
-      kind: "file",
-      meta: "0.6 KB · Text",
-      content: `POWER METER / LAST 24 H
-=======================
-Battery: 24 Wh · 87% · 8.42 V
-USB-C1: PD input up to 60 W · output up to 36 W
-USB-C2 / USB-A: 15 W each · GPIO: 25 W · M.2: 13 W
-
-Measured scenarios:
-  Linux idle (radios off)   0.96 W   ~24 h
-  Web browsing over Wi-Fi    2.5 W   ~9.6 h
-  Wired smart-home server    1.5 W   ~16 h
-  Wi-Fi router               4.5 W   ~5.3 h
-  MeshCore node              1.1 W   ~21.8 h
-
-Charger IC: BQ25792 · Fuel gauge: BQ28Z620
-Total current sense: INA219`,
-    },
-    {
-      name: "setup-notes.txt",
-      kind: "file",
-      meta: "0.7 KB · Text",
-      content: `FLIPPER ONE DEMO / DESKTOP QUICK NOTES
-===================================
-Display:  USB-C1 DisplayPort Alt Mode, up to 4K 120 Hz
-Video:    full-size HDMI 2.1 + CEC (TV Media Box profile)
-Network:  2x RJ45 Gigabit (ETH0 WAN, ETH1 LAN), Wi-Fi 6E, BT 5.2
-Storage:  64 GB UFS · microSD UHS-I · M.2 Key-B NVMe
-Power:    USB-C1 PD in/out · USB-C2 host · USB-A host
-
-Desktop apps: Files · Terminal · Chromium · MPV · Software ·
-              System Monitor · Notes · Settings
-
-Try in Terminal:
-  handheld-os           profiles
-  btrfs-show-space      openui apps
-  5g                    sdr
-  power                 usb
-
-Everything on this page is a local simulation. No real network
-or hardware is accessed by this web demo.`,
-    },
-    { name: "README.txt", kind: "file", meta: "1.3 KB · Text", content: README_TEXT },
-  ],
-  "/home/lab/FPV Captures": [
-    { name: "R1_racer01.png", kind: "file", meta: "640×360 · PNG", content: "FPV capture R1 / 5658 MHz / -44 dBm / PAL 25 fps" },
-    { name: "F4_freestyle.png", kind: "file", meta: "640×360 · PNG", content: "FPV capture F4 / 5800 MHz / -58 dBm / NTSC 30 fps" },
-    { name: "scan_5g8.csv", kind: "file", meta: "0.9 KB · CSV", content: "All 48 channels scanned across A/B/E/F/R/L bands." },
-  ],
-  "/home/lab/Notes": [
-    { name: "README.txt", kind: "file", meta: "1.1 KB · Text", content: README_TEXT },
-    {
-      name: "network-cheatsheet.md",
-      kind: "file",
-      meta: "0.7 KB · Markdown",
-      content: `# Network cheat sheet
-- wlan0: 192.168.1.110/24
-- usb0 (desktop link): 10.42.0.1/24
-- Default route: 192.168.1.1
-- DNS: 192.168.1.1, 1.1.1.1
-- Passive sensor: tcpdump on wlan0 monitor mode`,
-    },
-  ],
-  "/home/lab/Pictures": [
-    { name: "desktop-mode.png", kind: "file", meta: "3840×2400 · PNG", content: "Desktop Mode screenshot — USB-C DP Alt to 16:10 monitor." },
-    { name: "boot-menu.png", kind: "file", meta: "256×144 · PNG", content: "Boot menu with six OS profiles." },
-    { name: "tv-media-box.png", kind: "file", meta: "3840×2160 · PNG", content: "TV Media Box — Kodi library over HDMI 2.1 with CEC." },
-  ],
 };
 
 type TerminalKind = "cmd" | "out" | "ok" | "warn" | "log";
@@ -427,6 +269,14 @@ function DeskGlyph({ id, size = 15 }: { id: GlyphId; size?: number }): ReactElem
       </svg>
     );
   }
+  if (id === "netlab") {
+    return (
+      <svg {...common}>
+        <path d="M2.2 6.2a8.2 8.2 0 0 1 11.6 0M4.2 8.6a5.2 5.2 0 0 1 7.6 0M6.3 11a2.4 2.4 0 0 1 3.4 0" />
+        <circle cx="8" cy="13" r="0.9" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
   if (id === "search") {
     return (
       <svg {...common}>
@@ -473,79 +323,306 @@ function DeskGlyph({ id, size = 15 }: { id: GlyphId; size?: number }): ReactElem
 // Files
 // ---------------------------------------------------------------------------
 
-function FilesApp({ onOpenText }: { onOpenText: (name: string, content: string) => void }): ReactElement {
-  const [path, setPath] = useState("/home/lab");
+function FilesApp({
+  onOpenText,
+  onOpenAppFile,
+  onNotify,
+}: {
+  onOpenText: (name: string, content: string, path?: string) => void;
+  onOpenAppFile: (id: AppId) => void;
+  onNotify: (text: string, kind?: DeskNotification["kind"]) => void;
+}): ReactElement {
+  const snapshot = useVfs();
+  const [path, setPath] = useState(HOME_DIR);
   const [selected, setSelected] = useState(0);
-  const entries = FILE_SYSTEM[path] ?? [];
-  const entry = entries[Math.min(selected, Math.max(0, entries.length - 1))];
-  const places = ["/home/lab", "/home/lab/Notes", "/home/lab/FPV Captures", "/home/lab/Pictures"];
+  const [prompt, setPrompt] = useState<{ mode: "file" | "folder" | "rename"; value: string; error?: string } | null>(null);
+  const [confirm, setConfirm] = useState<VfsEntry | null>(null);
+  const [notice, setNotice] = useState<{ text: string; kind: "ok" | "warn" | "info" } | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const safePath = snapshot.entries[path]?.kind === "folder" ? path : HOME_DIR;
+  const entries = listDir(snapshot, safePath);
+  const clamped = Math.min(selected, Math.max(0, entries.length - 1));
+  const entry = entries[clamped];
+  const places = [
+    HOME_DIR,
+    ...listDir(snapshot, HOME_DIR)
+      .filter((item) => item.kind === "folder")
+      .map((item) => item.path),
+  ];
+  const displayPath = safePath === HOME_DIR ? "~" : safePath.replace(HOME_DIR, "~");
+
+  useEffect(() => {
+    if (path !== safePath) setPath(safePath);
+  }, [path, safePath]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const id = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(id);
+  }, [notice]);
+
   const go = (next: string) => {
     setPath(next);
     setSelected(0);
+    setPrompt(null);
   };
-  const openEntry = (index: number) => {
-    const item = entries[index];
+
+  const report = (text: string, kind: "ok" | "warn" | "info" = "info") => {
+    setNotice({ text, kind });
+  };
+
+  const selectPath = (target: string) => {
+    const index = listDir(getVfsSnapshot(), safePath).findIndex((item) => item.path === target);
+    if (index >= 0) setSelected(index);
+  };
+
+  const openEntry = (item: VfsEntry | undefined) => {
     if (!item) return;
     if (item.kind === "folder") {
-      const next = `${path}/${item.name}`;
-      if (FILE_SYSTEM[next]) go(next);
-    } else {
-      onOpenText(item.name, item.content ?? "");
+      go(item.path);
+      return;
+    }
+    if (item.app) {
+      onOpenAppFile(item.app.id);
+      onNotify(`Local app: ${item.app.name}`, "info");
+      return;
+    }
+    if (item.content !== undefined) {
+      onOpenText(item.name, item.content, item.path);
+      return;
+    }
+    report(`${item.name} is binary - no text preview.`, "warn");
+  };
+
+  const handleFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    const target = safePath;
+    const result = await uploadFilesToDir(target, files);
+    if (result.added.length > 0) {
+      const names = result.added.map((item) => item.name).join(", ");
+      report(`Uploaded ${names} to ${target === HOME_DIR ? "~" : target.replace(HOME_DIR, "~")}`, "ok");
+      onNotify(
+        `Uploaded ${result.added.length} file${result.added.length === 1 ? "" : "s"} to ${target === HOME_DIR ? "~" : target.replace(HOME_DIR, "~")}`,
+        "ok",
+      );
+    }
+    if (result.errors.length > 0) {
+      report(result.errors.join(" "), "warn");
+      onNotify(result.errors[0], "warn");
     }
   };
+
+  const submitPrompt = () => {
+    if (!prompt) return;
+    const value = prompt.value.trim();
+    if (prompt.mode === "file") {
+      const result = createTextFile(safePath, value, "");
+      if (!result.ok) {
+        setPrompt({ ...prompt, error: result.error });
+        return;
+      }
+      report(`Created ${value}`, "ok");
+      onNotify(`Created ${value}`, "ok");
+      if (result.path) selectPath(result.path);
+    } else if (prompt.mode === "folder") {
+      const result = createFolder(safePath, value);
+      if (!result.ok) {
+        setPrompt({ ...prompt, error: result.error });
+        return;
+      }
+      report(`Created folder ${value}`, "ok");
+      onNotify(`Created folder ${value}`, "ok");
+      if (result.path) selectPath(result.path);
+    } else if (entry) {
+      const result = renameEntry(entry.path, value);
+      if (!result.ok) {
+        setPrompt({ ...prompt, error: result.error });
+        return;
+      }
+      report(`Renamed to ${value}`, "ok");
+      onNotify(`Renamed to ${value}`, "ok");
+      if (result.path) selectPath(result.path);
+    }
+    setPrompt(null);
+  };
+
+  const confirmDelete = () => {
+    if (!confirm) return;
+    const result = deleteEntry(confirm.path);
+    if (!result.ok) {
+      report(result.error ?? "Delete failed.", "warn");
+    } else {
+      report(`Deleted ${confirm.name}`, "info");
+      onNotify(`Deleted ${confirm.name}`, "info");
+    }
+    setConfirm(null);
+  };
+
   return (
-    <div className="files">
+    <div
+      className={`files${dragOver ? " is-dragover" : ""}`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+        setDragOver(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) setDragOver(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragOver(false);
+        void handleFiles(Array.from(event.dataTransfer.files));
+      }}
+    >
       <div className="files__places">
         <span className="files__label">PLACES</span>
         {places.map((place) => (
           <button
             key={place}
             type="button"
-            className={place === path ? "is-active" : undefined}
+            className={place === safePath ? "is-active" : undefined}
             onClick={() => go(place)}
           >
-            {place === "/home/lab" ? "Home" : place.split("/").pop()}
+            {place === HOME_DIR ? "Home" : baseName(place)}
           </button>
         ))}
+        <span className="files__hint">Browser store</span>
       </div>
       <div className="files__main">
         <div className="files__toolbar">
-          <button type="button" disabled={path === "/home/lab"} onClick={() => go(path.split("/").slice(0, -1).join("/") || "/home/lab")}>
+          <button type="button" disabled={safePath === HOME_DIR} onClick={() => go(parentDir(safePath))} aria-label="Up one folder">
             ‹
           </button>
-          <span className="files__path">{path.replace("/home/lab", "~")}</span>
-          <button type="button" disabled={!entry} onClick={() => openEntry(selected)}>
+          <span className="files__path" title={safePath}>
+            {displayPath}
+          </span>
+          <button type="button" disabled={!entry} onClick={() => openEntry(entry)}>
             Open
           </button>
         </div>
-        <div className="files__list" role="listbox" aria-label="Files">
-          {entries.map((item, index) => (
-            <button
-              key={item.name}
-              type="button"
-              role="option"
-              aria-selected={index === selected}
-              className={`files__row${index === selected ? " is-selected" : ""}`}
-              onClick={() => setSelected(index)}
-              onDoubleClick={() => openEntry(index)}
-            >
-              <span className={`files__icon files__icon--${item.kind}`}>{item.kind === "folder" ? "▸" : "·"}</span>
-              <span className="files__name">{item.name}</span>
-              <span className="files__meta">{item.kind === "folder" ? "DIR" : item.meta.split(" · ").pop()}</span>
+        <div className="files__actions">
+          <button type="button" onClick={() => setPrompt({ mode: "file", value: "" })}>
+            + File
+          </button>
+          <button type="button" onClick={() => setPrompt({ mode: "folder", value: "" })}>
+            + Folder
+          </button>
+          <button type="button" onClick={() => fileInputRef.current?.click()}>
+            Upload
+          </button>
+          <button type="button" disabled={!entry} onClick={() => entry && setPrompt({ mode: "rename", value: entry.name })}>
+            Rename
+          </button>
+          <button
+            type="button"
+            disabled={!entry || entry.path === APPS_DIR || entry.path === HOME_DIR}
+            onClick={() => entry && setConfirm(entry)}
+          >
+            Delete
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            className="files__fileinput"
+            aria-label="Upload files"
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              event.target.value = "";
+              void handleFiles(files);
+            }}
+          />
+        </div>
+        {prompt && (
+          <form
+            className="files__prompt"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitPrompt();
+            }}
+          >
+            <span>{prompt.mode === "file" ? "New file" : prompt.mode === "folder" ? "New folder" : "Rename"}</span>
+            <input
+              autoFocus
+              value={prompt.value}
+              spellCheck={false}
+              placeholder={prompt.mode === "folder" ? "Folder name" : "File name (e.g. notes.txt)"}
+              aria-label={prompt.mode === "file" ? "New file name" : prompt.mode === "folder" ? "New folder name" : "New name"}
+              onChange={(event) => setPrompt({ ...prompt, value: event.target.value, error: undefined })}
+            />
+            <button type="submit">{prompt.mode === "rename" ? "Rename" : "Create"}</button>
+            <button type="button" onClick={() => setPrompt(null)}>
+              Cancel
             </button>
-          ))}
+            {prompt.error && <em className="files__error">{prompt.error}</em>}
+          </form>
+        )}
+        {confirm && (
+          <div className="files__confirm" role="alertdialog" aria-label={`Delete ${confirm.name}`}>
+            <span>
+              Delete <strong>{confirm.name}</strong>
+              {confirm.kind === "folder" ? " and its contents" : ""}?
+            </span>
+            <button type="button" className="bpage__btn" onClick={confirmDelete}>
+              Delete
+            </button>
+            <button type="button" className="bpage__btn bpage__btn--ghost" onClick={() => setConfirm(null)}>
+              Cancel
+            </button>
+          </div>
+        )}
+        {notice && <p className={`files__notice files__notice--${notice.kind}`}>{notice.text}</p>}
+        <div className="files__list" role="listbox" aria-label={`Files in ${displayPath}`}>
+          {entries.length === 0 ? (
+            <p className="files__empty">Empty folder. Create a file or drop files here to upload.</p>
+          ) : (
+            entries.map((item, index) => (
+              <button
+                key={item.path}
+                type="button"
+                role="option"
+                aria-selected={index === clamped}
+                className={`files__row${index === clamped ? " is-selected" : ""}${item.app ? " is-app" : ""}`}
+                onClick={() => setSelected(index)}
+                onDoubleClick={() => openEntry(item)}
+              >
+                <span className={`files__icon files__icon--${item.app ? "app" : item.kind}`}>
+                  {item.kind === "folder" ? "▸" : item.app ? "◆" : "·"}
+                </span>
+                <span className="files__name">{item.name}</span>
+                <span className="files__meta">
+                  {item.kind === "folder" ? `${listDir(snapshot, item.path).length} items` : fileTypeLabel(item)}
+                </span>
+              </button>
+            ))
+          )}
         </div>
         <div className="files__preview">
           {entry ? (
             <>
               <strong>{entry.name}</strong>
-              <span>{entry.meta}</span>
-              <p>{entry.content ? entry.content.split("\n")[0] : "Folder — double-click to open."}</p>
+              <span>
+                {entryDetail(entry)}
+                {entry.app ? ` · SHA ${entry.app.sha256.slice(0, 12)}…` : ""}
+              </span>
+              <p>
+                {entry.kind === "folder"
+                  ? `${listDir(snapshot, entry.path).length} items - double-click to open.`
+                  : entry.app
+                    ? "Local app in ~/Apps - manage it in Software > Local Apps. ARM64 apps run on Flipper One."
+                    : entry.content !== undefined
+                      ? entry.content.split("\n")[0] || "(empty file)"
+                      : "Binary file - no text preview."}
+              </p>
             </>
           ) : (
             <span>Empty folder</span>
           )}
         </div>
+        {dragOver && <div className="files__drop">Drop files to upload to {displayPath}</div>}
       </div>
     </div>
   );
@@ -585,7 +662,7 @@ function profileLines(): TermLine[] {
 function runTerminalCommand(
   raw: string,
   openWindow: (id: WindowId) => void,
-  setNotesDoc: (doc: { name: string; content: string }) => void,
+  setNotesDoc: (doc: NotesDoc) => void,
   clear: () => void,
   extras: { history: string[]; setTheme: (name: string) => boolean },
 ): TermLine[] {
@@ -601,14 +678,14 @@ function runTerminalCommand(
   if (lower === "help") {
     return [
       { text: "Available commands:", kind: "ok" },
-      { text: "  ls · pwd · cat <file> · echo <text> · date · clear", kind: "out" },
+      { text: "  ls [dir] · pwd · cat <file> · mkdir <dir> · touch <file> · rm <file>", kind: "out" },
       { text: "  whoami · uname -a · neofetch · ip a · usb", kind: "out" },
       { text: "  uptime · free -h · df -h · history", kind: "out" },
       { text: "  theme <original|dusk|plain> · open <app>", kind: "out" },
       { text: "  handheld-os · profiles · btrfs-show-space · power", kind: "out" },
       { text: "  openui · openui apps · openui profiles · apps", kind: "out" },
       { text: "  5g · modem · sdr · fpv scan · wifi scan", kind: "out" },
-      { text: "  open <files|terminal|browser|video|software|monitor|notes|settings>", kind: "out" },
+      { text: "  open <files|terminal|browser|video|software|netlab|monitor|notes|settings>", kind: "out" },
       { text: "  handheld web · reboot", kind: "out" },
     ];
   }
@@ -654,10 +731,17 @@ function runTerminalCommand(
     return [{ text: `theme: unknown wallpaper '${arg}' (use original, dusk or plain)`, kind: "warn" }];
   }
   if (lower === "ls") {
-    const entries = FILE_SYSTEM["/home/lab"].map((item) => (item.kind === "folder" ? `${item.name}/` : item.name));
-    return [{ text: entries.join("  "), kind: "ok" }];
+    const snapshot = getVfsSnapshot();
+    const target = resolveVfsPath(arg);
+    const node = snapshot.entries[target];
+    if (!node) return [{ text: `ls: ${arg || target}: No such file or directory`, kind: "warn" }];
+    if (node.kind === "file") return [{ text: node.name, kind: "ok" }];
+    const entries = listDir(snapshot, target);
+    if (entries.length === 0) return [{ text: "(empty folder)", kind: "out" }];
+    const names = entries.map((item) => (item.kind === "folder" ? `${item.name}/` : item.name));
+    return wrapList(names).map((text) => ({ text, kind: "ok" as const }));
   }
-  if (lower === "pwd") return [{ text: "/home/lab", kind: "ok" }];
+  if (lower === "pwd") return [{ text: HOME_DIR, kind: "ok" }];
   if (lower === "whoami") return [{ text: "lab", kind: "ok" }];
   if (lower === "date") return [{ text: new Date().toString(), kind: "ok" }];
   if (lower === "echo") return [{ text: arg, kind: "ok" }];
@@ -667,9 +751,33 @@ function runTerminalCommand(
   if (lower === "neofetch") return NEOFETCH.map((text) => ({ text, kind: "ok" as const }));
   if (lower === "cat") {
     if (!arg) return [{ text: "usage: cat <file>", kind: "warn" }];
-    const entry = FILE_SYSTEM["/home/lab"].find((item) => item.name === arg || item.name === arg.replace(/^~\//, ""));
-    if (!entry || !entry.content) return [{ text: `cat: ${arg}: No such file`, kind: "warn" }];
+    const snapshot = getVfsSnapshot();
+    const entry = snapshot.entries[resolveVfsPath(arg)];
+    if (!entry || entry.kind !== "file") return [{ text: `cat: ${arg}: No such file`, kind: "warn" }];
+    if (entry.content === undefined) return [{ text: `cat: ${arg}: binary file`, kind: "warn" }];
     return entry.content.split("\n").map((text) => ({ text, kind: "out" as const }));
+  }
+  if (lower === "mkdir") {
+    if (!arg) return [{ text: "usage: mkdir <dir>", kind: "warn" }];
+    const target = resolveVfsPath(arg);
+    const result = createFolder(parentDir(target), baseName(target));
+    if (!result.ok) return [{ text: `mkdir: ${result.error}`, kind: "warn" }];
+    return [{ text: `created ${target.replace(HOME_DIR, "~")}`, kind: "ok" }];
+  }
+  if (lower === "touch") {
+    if (!arg) return [{ text: "usage: touch <file>", kind: "warn" }];
+    const target = resolveVfsPath(arg);
+    if (getVfsSnapshot().entries[target]) return [{ text: `touched ${arg}`, kind: "ok" }];
+    const result = createTextFile(parentDir(target), baseName(target), "");
+    if (!result.ok) return [{ text: `touch: ${result.error}`, kind: "warn" }];
+    return [{ text: `created ${target.replace(HOME_DIR, "~")}`, kind: "ok" }];
+  }
+  if (lower === "rm") {
+    if (!arg) return [{ text: "usage: rm <file|dir>", kind: "warn" }];
+    const target = resolveVfsPath(arg);
+    const result = deleteEntry(target);
+    if (!result.ok) return [{ text: `rm: ${result.error}`, kind: "warn" }];
+    return [{ text: `removed ${target.replace(HOME_DIR, "~")}`, kind: "ok" }];
   }
   if (lower === "ip" && (args[0] === "a" || args[0] === "addr")) {
     return [
@@ -682,17 +790,19 @@ function runTerminalCommand(
     ];
   }
   if (lower === "openui" && args.length === 0) {
+    const localCount = localAppList(getVfsSnapshot()).length;
     return [
       { text: "OpenUI 0.1 — panel UI, app manager and system control", kind: "ok" },
       { text: "Web UI: http://192.168.1.110:8899 (simulated)", kind: "out" },
-      { text: `Profile: Desktop Mode · ${APPS.length} apps · 6 OS profiles`, kind: "out" },
-      { text: "Use 'openui apps' or 'openui profiles'.", kind: "out" },
+      { text: `Profile: Desktop Mode · ${APPS.length + localCount} apps (${localCount} local) · 6 OS profiles`, kind: "out" },
+      { text: "Use 'openui apps', 'openui profiles' or 'ls Apps'.", kind: "out" },
     ];
   }
   if ((lower === "openui" && args[0] === "apps") || lower === "apps") {
+    const localNames = localAppList(getVfsSnapshot()).map((app) => app.name);
     return [
-      { text: `${APPS.length} apps installed in the OpenUI catalog:`, kind: "ok" },
-      ...wrapList(APPS.map((app) => app.name)).map((text) => ({ text, kind: "out" as const })),
+      { text: `${APPS.length + localNames.length} apps installed (${localNames.length} local from ~/Apps):`, kind: "ok" },
+      ...wrapList([...APPS.map((app) => app.name), ...localNames]).map((text) => ({ text, kind: "out" as const })),
     ];
   }
   if ((lower === "openui" && args[0] === "profiles") || lower === "profiles") return profileLines();
@@ -774,11 +884,22 @@ function runTerminalCommand(
     ];
   }
   if (lower === "wifi" && args[0] === "scan") {
+    const networks = getLabAps();
+    if (networks.length === 0) {
+      return [{ text: "wifi scan: no networks - add virtual APs in Desktop > Network Lab", kind: "warn" }];
+    }
+    const rows = networks.map((ap) => {
+      const signal = labSignal(ap, 1);
+      const ssid = ap.ssid.length > 16 ? `${ap.ssid.slice(0, 15)}~` : ap.ssid.padEnd(16);
+      return {
+        text: `${ssid} ${String(ap.channel).padStart(3)}   ${String(signalDbm(signal)).padStart(4)} dBm  ${ap.security}`,
+        kind: ap.security === "OPEN" ? ("warn" as const) : ("ok" as const),
+      };
+    });
     return [
       { text: "SSID             CH   SIGNAL   SECURITY", kind: "out" },
-      { text: "Flipper One      36   -38 dBm  WPA3-SAE", kind: "ok" },
-      { text: "Workshop-6E      37   -52 dBm  WPA3-SAE", kind: "ok" },
-      { text: "Cafe-Guest        6   -61 dBm  OPEN + WPS", kind: "warn" },
+      ...rows,
+      { text: "Virtual lab only - the browser does not scan real Wi-Fi.", kind: "out" },
     ];
   }
   if (lower === "open") {
@@ -792,6 +913,9 @@ function runTerminalCommand(
       software: "software",
       apps: "software",
       appmanager: "software",
+      netlab: "netlab",
+      lab: "netlab",
+      "network-lab": "netlab",
       monitor: "monitor",
       notes: "notes",
       settings: "settings",
@@ -807,7 +931,7 @@ function runTerminalCommand(
     return [{ text: "Use the power key on the device to reboot through the boot menu.", kind: "warn" }];
   }
   if (lower === "handheld" && args[0] === "web") {
-    setNotesDoc({ name: "README.txt", content: README_TEXT });
+    setNotesDoc({ path: `${HOME_DIR}/README.txt`, name: "README.txt", content: README_TEXT });
     openWindow("notes");
     return [{ text: "Opening README.txt in Notes.", kind: "ok" }];
   }
@@ -821,7 +945,7 @@ function TerminalApp({
   setTheme,
 }: {
   openWindow: (id: WindowId) => void;
-  setNotesDoc: (doc: { name: string; content: string }) => void;
+  setNotesDoc: (doc: NotesDoc) => void;
   onNotify: (text: string, kind?: DeskNotification["kind"]) => void;
   setTheme: (name: string) => boolean;
 }): ReactElement {
@@ -1266,6 +1390,7 @@ const APP_CATEGORY_ORDER = [
   "Security",
   "Expansion",
   "Custom",
+  "Local",
 ] as const;
 
 const APP_CATEGORY: Record<string, string> = {
@@ -1307,6 +1432,7 @@ const APP_CATEGORY: Record<string, string> = {
 };
 
 function appCategory(id: string): string {
+  if (id.startsWith("local:")) return "Local";
   return APP_CATEGORY[id] ?? (id.startsWith("custom:") ? "Custom" : "System");
 }
 
@@ -1320,27 +1446,55 @@ function appSize(id: string): string {
 function SoftwareApp({
   removedApps,
   onToggleApp,
+  focusId,
+  onFocusHandled,
+  onNotify,
 }: {
   removedApps: AppId[];
   onToggleApp: (id: AppId) => void;
+  focusId: string | null;
+  onFocusHandled: () => void;
+  onNotify: (text: string, kind?: DeskNotification["kind"]) => void;
 }): ReactElement {
+  const snapshot = useVfs();
+  const local = useMemo(() => localAppList(snapshot), [snapshot]);
+  const localMetas = useMemo(() => local.map(localAppMeta), [local]);
+  const allApps = useMemo(() => [...APPS, ...localMetas], [localMetas]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [selected, setSelected] = useState<string>(APPS[0]?.id ?? "");
+  const [notice, setNotice] = useState<{ text: string; kind: "ok" | "warn" | "info" } | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!focusId) return;
+    setSelected(focusId);
+    setCategory("All");
+    onFocusHandled();
+  }, [focusId, onFocusHandled]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const id = window.setTimeout(() => setNotice(null), 6000);
+    return () => window.clearTimeout(id);
+  }, [notice]);
+
   const installed = useMemo(() => {
     const map: Record<string, boolean> = {};
     for (const app of APPS) map[app.id] = !removedApps.includes(app.id);
+    for (const app of localMetas) map[app.id] = true;
     return map;
-  }, [removedApps]);
+  }, [removedApps, localMetas]);
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { All: APPS.length };
-    for (const app of APPS) {
+    const counts: Record<string, number> = { All: allApps.length };
+    for (const app of allApps) {
       const name = appCategory(app.id);
       counts[name] = (counts[name] ?? 0) + 1;
     }
     return counts;
-  }, []);
+  }, [allApps]);
 
   const categories = useMemo(
     () => ["All", ...APP_CATEGORY_ORDER.filter((name) => (categoryCounts[name] ?? 0) > 0)],
@@ -1349,7 +1503,7 @@ function SoftwareApp({
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return APPS.filter((app) => {
+    return allApps.filter((app) => {
       const appCat = appCategory(app.id);
       if (category !== "All" && appCat !== category) return false;
       if (!needle) return true;
@@ -1357,35 +1511,94 @@ function SoftwareApp({
         field.toLowerCase().includes(needle),
       );
     });
-  }, [category, query]);
+  }, [allApps, category, query]);
 
-  const groups = APP_CATEGORY_ORDER.map((category) => ({
-    category,
-    apps: filtered.filter((app) => appCategory(app.id) === category),
+  const groups = APP_CATEGORY_ORDER.map((groupName) => ({
+    category: groupName,
+    apps: filtered.filter((app) => appCategory(app.id) === groupName),
   })).filter((group) => group.apps.length > 0);
 
   const current = filtered.find((app) => app.id === selected) ?? filtered[0];
-  const installedCount = APPS.filter((app) => installed[app.id]).length;
+  const currentLocal = current ? local.find((item) => item.id === current.id) ?? null : null;
+  const installedCount = allApps.filter((app) => installed[app.id]).length;
   const currentInstalled = current ? !!installed[current.id] : false;
   const currentCategory = current ? appCategory(current.id) : "System";
+
+  const installFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    const result = await installAppFiles(files);
+    if (result.added.length > 0) {
+      const names = result.added.map((item) => item.app?.name ?? item.name).join(", ");
+      setNotice({
+        text: `Installed ${names} into ~/Apps. Listed under Local Apps on the handheld.`,
+        kind: "ok",
+      });
+      onNotify(`Installed ${names}`, "ok");
+      setCategory("All");
+      const firstId = result.added[0].app?.id;
+      if (firstId) setSelected(firstId);
+    }
+    if (result.errors.length > 0) {
+      setNotice({ text: result.errors.join(" "), kind: "warn" });
+      onNotify(`Install failed: ${result.errors[0]}`, "warn");
+    }
+  };
+
+  const removeLocal = (app: LocalAppInfo) => {
+    removeLocalApp(app.id);
+    setNotice({ text: `Removed ${app.name} and deleted ~/Apps/${app.fileName}.`, kind: "info" });
+    onNotify(`Removed ${app.name}`, "info");
+  };
 
   const toggleInstalled = (id: string) => {
     onToggleApp(id as AppId);
   };
 
   return (
-    <div className="software">
+    <div
+      className={`software${dragOver ? " is-dragover" : ""}`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+        setDragOver(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) setDragOver(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragOver(false);
+        void installFiles(Array.from(event.dataTransfer.files));
+      }}
+    >
       <div className="software__bar">
         <span className="software__title">OpenUI App Manager</span>
         <input
           className="software__search"
           value={query}
           spellCheck={false}
-          placeholder={`Search ${APPS.length} apps…`}
+          placeholder={`Search ${allApps.length} apps…`}
           aria-label="Search apps"
           onChange={(event) => setQuery(event.target.value)}
         />
+        <button type="button" className="software__installbtn" onClick={() => fileInputRef.current?.click()}>
+          Install app…
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept=".AppImage,.appimage,.fap.py,.fap.js,.fap.lua,.fap.sh"
+          className="files__fileinput"
+          aria-label="Install local app files"
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            event.target.value = "";
+            void installFiles(files);
+          }}
+        />
       </div>
+      {notice && <p className={`software__notice software__notice--${notice.kind}`}>{notice.text}</p>}
       <div className="software__filters" role="group" aria-label="Filter apps by category">
         {categories.map((name) => (
           <button
@@ -1446,30 +1659,276 @@ function SoftwareApp({
             <p>{current.description}</p>
             <dl className="software__facts">
               <dt>Size</dt>
-              <dd>{appSize(current.id)}</dd>
+              <dd>{currentLocal ? formatBytes(currentLocal.size) : appSize(current.id)}</dd>
               <dt>Source</dt>
               <dd>
-                {current.id.startsWith("custom:")
-                  ? `apps/${current.id.slice("custom:".length)}`
-                  : "open app catalog"}
+                {currentLocal
+                  ? `~/Apps/${currentLocal.fileName}`
+                  : current.id.startsWith("custom:")
+                    ? `apps/${current.id.slice("custom:".length)}`
+                    : "open app catalog"}
               </dd>
+              {currentLocal && (
+                <>
+                  <dt>SHA-256</dt>
+                  <dd title={currentLocal.sha256}>{currentLocal.sha256.slice(0, 24)}…</dd>
+                </>
+              )}
               <dt>Status</dt>
               <dd>{currentInstalled ? "Installed in ~/Apps" : "Available — not installed"}</dd>
             </dl>
+            {currentLocal && (
+              <p className="software__note">
+                Local {currentLocal.kindLabel}. Runs on Flipper One; this browser study only validates and manages the
+                file.
+              </p>
+            )}
             <div className="software__actions">
-              <button
-                type="button"
-                className={currentInstalled ? "bpage__btn bpage__btn--ghost" : "bpage__btn"}
-                aria-label={`${currentInstalled ? "Remove" : "Install"} ${current.name}`}
-                onClick={() => toggleInstalled(current.id)}
-              >
-                {currentInstalled ? "Remove" : "Install"}
-              </button>
+              {currentLocal ? (
+                <button
+                  type="button"
+                  className="bpage__btn bpage__btn--ghost"
+                  aria-label={`Remove ${current.name}`}
+                  onClick={() => removeLocal(currentLocal)}
+                >
+                  Remove
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={currentInstalled ? "bpage__btn bpage__btn--ghost" : "bpage__btn"}
+                  aria-label={`${currentInstalled ? "Remove" : "Install"} ${current.name}`}
+                  onClick={() => toggleInstalled(current.id)}
+                >
+                  {currentInstalled ? "Remove" : "Install"}
+                </button>
+              )}
               <span className="software__count">
-                {installedCount} / {APPS.length} installed
+                {installedCount} / {allApps.length} installed
               </span>
             </div>
           </div>
+        )}
+      </div>
+      {dragOver && <div className="software__drop">Drop .AppImage or .fap.py / .fap.js / .fap.lua / .fap.sh to install</div>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Network Lab (virtual Wi-Fi access points)
+// ---------------------------------------------------------------------------
+
+function NetworkLabApp({
+  onNotify,
+}: {
+  onNotify: (text: string, kind?: DeskNotification["kind"]) => void;
+}): ReactElement {
+  const aps = useLabAps();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [ssid, setSsid] = useState("");
+  const [security, setSecurity] = useState<LabSecurity>("WPA2");
+  const [freq, setFreq] = useState<LabBand>("2.4 GHz");
+  const [channel, setChannel] = useState(6);
+  const [base, setBase] = useState(70);
+  const [wps, setWps] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const [error, setError] = useState("");
+
+  const channels = LAB_CHANNELS[freq];
+  const beginAdd = () => {
+    setEditing("new");
+    setSsid("");
+    setSecurity("WPA2");
+    setFreq("2.4 GHz");
+    setChannel(6);
+    setBase(70);
+    setWps(false);
+    setCamera(false);
+    setError("");
+  };
+  const beginEdit = (ap: LabAp) => {
+    setEditing(ap.id);
+    setSsid(ap.ssid);
+    setSecurity(ap.security);
+    setFreq(ap.freq);
+    setChannel(ap.channel);
+    setBase(ap.base);
+    setWps(ap.wps);
+    setCamera(ap.camera);
+    setError("");
+  };
+  const changeFreq = (next: LabBand) => {
+    setFreq(next);
+    const list = LAB_CHANNELS[next];
+    if (!list.includes(channel)) setChannel(list[0]);
+  };
+  const submit = () => {
+    const name = ssid.trim();
+    if (!name) {
+      setError("SSID is required.");
+      return;
+    }
+    if (name.length > 32) {
+      setError("SSID must be 32 characters or fewer.");
+      return;
+    }
+    const input: LabApInput = { ssid: name, security, freq, channel, base, wps, camera };
+    if (editing === "new") {
+      addLabAp(input);
+      onNotify(`Added virtual AP ${name}`, "ok");
+    } else if (editing) {
+      updateLabAp(editing, input);
+      onNotify(`Updated virtual AP ${name}`, "ok");
+    }
+    setEditing(null);
+  };
+  const remove = (ap: LabAp) => {
+    removeLabAp(ap.id);
+    onNotify(`Removed virtual AP ${ap.ssid}`, "info");
+  };
+
+  return (
+    <div className={`netlab${editing ? " netlab--editing" : ""}`}>
+      <div className="netlab__head">
+        <div>
+          <span className="netlab__kicker">VIRTUAL WI-FI LAB</span>
+          <strong>
+            {aps.length} virtual AP{aps.length === 1 ? "" : "s"}
+          </strong>
+        </div>
+        <div className="netlab__head-actions">
+          <button
+            type="button"
+            onClick={() => {
+              resetLab();
+              setEditing(null);
+              onNotify("Restored demo access points", "ok");
+            }}
+          >
+            Reset
+          </button>
+          <button
+            type="button"
+            disabled={aps.length === 0}
+            onClick={() => {
+              clearLab();
+              setEditing(null);
+              onNotify("Virtual Wi-Fi lab cleared", "warn");
+            }}
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+      <p className="netlab__note">
+        Only these virtual APs exist for the handheld scanner. The browser never scans your real Wi-Fi.
+      </p>
+      {editing ? (
+        <form
+          className="netlab__form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <div className="netlab__grid">
+            <label className="netlab__field netlab__field--wide">
+              SSID
+              <input
+                value={ssid}
+                maxLength={32}
+                autoFocus
+                onChange={(event) => {
+                  setSsid(event.target.value);
+                  setError("");
+                }}
+              />
+            </label>
+            <label className="netlab__field">
+              Security
+              <select value={security} onChange={(event) => setSecurity(event.target.value as LabSecurity)}>
+                <option value="OPEN">OPEN</option>
+                <option value="WPA2">WPA2</option>
+                <option value="WPA3">WPA3</option>
+              </select>
+            </label>
+            <label className="netlab__field">
+              Band
+              <select value={freq} onChange={(event) => changeFreq(event.target.value as LabBand)}>
+                {LAB_BANDS.map((band) => (
+                  <option key={band} value={band}>
+                    {band}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="netlab__field">
+              Channel
+              <select value={channel} onChange={(event) => setChannel(Number(event.target.value))}>
+                {channels.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="netlab__field netlab__field--wide">
+              Base signal <span>{base}%</span>
+              <input type="range" min={15} max={99} value={base} onChange={(event) => setBase(Number(event.target.value))} />
+            </label>
+            <label className="netlab__check">
+              <input type="checkbox" checked={wps} onChange={(event) => setWps(event.target.checked)} /> WPS
+            </label>
+            <label className="netlab__check">
+              <input type="checkbox" checked={camera} onChange={(event) => setCamera(event.target.checked)} /> Camera-like
+            </label>
+          </div>
+          {error && <p className="netlab__error">{error}</p>}
+          <div className="netlab__form-actions">
+            <button type="submit" className="bpage__btn">
+              {editing === "new" ? "Add AP" : "Save AP"}
+            </button>
+            <button type="button" className="bpage__btn bpage__btn--ghost" onClick={() => setEditing(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="netlab__bar">
+          <button type="button" className="bpage__btn" onClick={beginAdd}>
+            + Add virtual AP
+          </button>
+          <span>Scans use these SSIDs, BSSIDs and channels.</span>
+        </div>
+      )}
+      <div className="netlab__list" role="list">
+        {aps.length === 0 ? (
+          <p className="netlab__empty">
+            No virtual access points. Add one so the handheld Wi-Fi Scanner has something to find.
+          </p>
+        ) : (
+          aps.map((ap) => (
+            <div key={ap.id} className="netlab__row" role="listitem">
+              <span className="netlab__dot" aria-hidden="true" />
+              <span className="netlab__ssid">
+                {ap.ssid}
+                {ap.camera && <em>camera</em>}
+                {ap.wps && <em>WPS</em>}
+              </span>
+              <span className="netlab__meta">
+                {ap.security} · {ap.freq} ch {ap.channel} · {labSignal(ap, 0)}%
+              </span>
+              <span className="netlab__row-actions">
+                <button type="button" aria-label={`Edit ${ap.ssid}`} onClick={() => beginEdit(ap)}>
+                  Edit
+                </button>
+                <button type="button" aria-label={`Delete ${ap.ssid}`} onClick={() => remove(ap)}>
+                  ×
+                </button>
+              </span>
+            </div>
+          ))
         )}
       </div>
     </div>
@@ -1963,10 +2422,12 @@ function MonitorApp(): ReactElement {
 function NotesApp({
   doc,
   onChange,
+  onSave,
   onNotify,
 }: {
-  doc: { name: string; content: string };
+  doc: NotesDoc;
   onChange: (content: string) => void;
+  onSave?: () => boolean | Promise<boolean>;
   onNotify: (text: string, kind?: DeskNotification["kind"]) => void;
 }): ReactElement {
   const [saved, setSaved] = useState("READY");
@@ -2010,7 +2471,12 @@ function NotesApp({
         </button>
         <button
           type="button"
-          onClick={() => {
+          onClick={async () => {
+            const ok = onSave ? await onSave() : true;
+            if (!ok) {
+              setSaved("SAVE FAILED");
+              return;
+            }
             setSaved(`SAVED ${stamp()}`);
             onNotify(`Saved ${doc.name}`, "ok");
           }}
@@ -2144,6 +2610,7 @@ const WINDOW_ORDER: WindowId[] = [
   "browser",
   "video",
   "software",
+  "netlab",
   "monitor",
   "notes",
   "settings",
@@ -2155,17 +2622,19 @@ const DOCK_APPS: Array<{ id: WindowId; label: string }> = [
   { id: "browser", label: "Browser" },
   { id: "video", label: "Video" },
   { id: "software", label: "Software" },
+  { id: "netlab", label: "Network Lab" },
   { id: "monitor", label: "Monitor" },
   { id: "notes", label: "Notes" },
   { id: "settings", label: "Settings" },
 ];
 
 const APP_KEYWORDS: Record<WindowId, string> = {
-  files: "file manager home folder",
+  files: "file manager home folder delete upload",
   terminal: "shell console command",
   browser: "web page internet",
   video: "mpv player media clip",
-  software: "apps app manager install",
+  software: "apps app manager install appimage local",
+  netlab: "wifi virtual access points networks lab scanner",
   monitor: "system cpu memory graphs",
   notes: "text editor readme document",
   settings: "preferences wallpaper night light dock",
@@ -2186,7 +2655,12 @@ export function DesktopStage({
     return copy;
   });
   const [active, setActive] = useState<WindowId | null>("terminal");
-  const [notesDoc, setNotesDoc] = useState({ name: "README.txt", content: README_TEXT });
+  const [notesDoc, setNotesDoc] = useState<NotesDoc>({
+    path: `${HOME_DIR}/README.txt`,
+    name: "README.txt",
+    content: README_TEXT,
+  });
+  const [softwareFocus, setSoftwareFocus] = useState<string | null>(null);
   const [deskSettings, setDeskSettings] = useState<DeskSettings>({
     wallpaper: 0,
     nightLight: false,
@@ -2660,19 +3134,29 @@ export function DesktopStage({
     (id: AppId) => {
       const wasRemoved = removedApps.includes(id);
       onToggleApp(id);
-      const app = APPS.find((entry) => entry.id === id);
+      const app = findAppMeta(id);
       pushNotification(`${wasRemoved ? "Installed" : "Removed"} ${app?.name ?? id}`, wasRemoved ? "ok" : "info");
     },
     [onToggleApp, pushNotification, removedApps],
   );
 
   const openText = useCallback(
-    (name: string, content: string) => {
-      setNotesDoc({ name, content });
+    (name: string, content: string, path?: string) => {
+      setNotesDoc({ path: path ?? null, name, content });
       openWindow("notes");
     },
     [openWindow],
   );
+
+  const openSoftwareApp = useCallback(
+    (id: AppId) => {
+      setSoftwareFocus(id);
+      openWindow("software");
+    },
+    [openWindow],
+  );
+
+  const clearSoftwareFocus = useCallback(() => setSoftwareFocus(null), []);
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>, id: WindowId) => {
     if (event.button !== 0) return;
@@ -2825,7 +3309,9 @@ export function DesktopStage({
   const selectedSearch = searchResults[clampedSearchIndex] ?? null;
 
   const renderApp = (id: WindowId): ReactNode => {
-    if (id === "files") return <FilesApp onOpenText={openText} />;
+    if (id === "files") {
+      return <FilesApp onOpenText={openText} onOpenAppFile={openSoftwareApp} onNotify={pushNotification} />;
+    }
     if (id === "terminal") {
       return (
         <TerminalApp
@@ -2838,13 +3324,33 @@ export function DesktopStage({
     }
     if (id === "browser") return <BrowserApp />;
     if (id === "video") return <VideoApp />;
-    if (id === "software") return <SoftwareApp removedApps={removedApps} onToggleApp={handleToggleApp} />;
+    if (id === "software") {
+      return (
+        <SoftwareApp
+          removedApps={removedApps}
+          onToggleApp={handleToggleApp}
+          focusId={softwareFocus}
+          onFocusHandled={clearSoftwareFocus}
+          onNotify={pushNotification}
+        />
+      );
+    }
+    if (id === "netlab") return <NetworkLabApp onNotify={pushNotification} />;
     if (id === "monitor") return <MonitorApp />;
     if (id === "notes") {
       return (
         <NotesApp
           doc={notesDoc}
           onChange={(content) => setNotesDoc((prev) => ({ ...prev, content }))}
+          onSave={async () => {
+            if (!notesDoc.path) return true;
+            const result = await writeTextFile(notesDoc.path, notesDoc.content);
+            if (!result.ok) {
+              pushNotification(`Save failed: ${result.error}`, "warn");
+              return false;
+            }
+            return true;
+          }}
           onNotify={pushNotification}
         />
       );
@@ -2982,7 +3488,7 @@ export function DesktopStage({
                   </span>
                   <span>Home</span>
                 </button>
-                <button type="button" onClick={() => openText("README.txt", README_TEXT)}>
+                <button type="button" onClick={() => openText("README.txt", README_TEXT, `${HOME_DIR}/README.txt`)}>
                   <span className="desk-icon__box">
                     <DeskGlyph id="readme" size={15} />
                   </span>
@@ -2993,6 +3499,12 @@ export function DesktopStage({
                     <DeskGlyph id="software" size={15} />
                   </span>
                   <span>Software</span>
+                </button>
+                <button type="button" onClick={() => openWindow("netlab")} aria-label="Open Network Lab">
+                  <span className="desk-icon__box">
+                    <DeskGlyph id="netlab" size={15} />
+                  </span>
+                  <span>Network Lab</span>
                 </button>
                 <button type="button" onClick={() => openWindow("files")}>
                   <span className="desk-icon__box">

@@ -110,18 +110,35 @@ labels; pressing adds feedback.
   `desktop-extra.css`): a 480×300 logical desktop scaled to fit its monitor or
   the full viewport. The terminal and system monitor open at boot; windows are
   DOM nodes with drag, focus, minimize, maximize, close and Alt+Arrow snapping.
-  Dock apps: Files, Terminal, Browser, System Monitor, Notes, Settings,
-  Software manager and MPV player. Top-bar controls open the calendar/Night
+  Dock apps: Files, Terminal, Browser, Video (MPV), Software, Network Lab,
+  System Monitor, Notes and Settings. Top-bar controls open the calendar/Night
   Light popover, notification center, window overview and shortcut help;
   Ctrl+Space or the dock launcher opens app search. The fullscreen button, the
   top-bar button or **F** toggles native fullscreen with a CSS-overlay
   fallback; **Esc** exits. The browser has extra router/5G/SDR/docs pages and
   the terminal supports `handheld-os`, `profiles`, `btrfs-show-space`, `apps`,
   `5g`, `sdr`, `power`, `usb`, `neofetch`, `date`, `uptime`, `whoami`, `pwd`,
-  `ls`, `cat`, `free -h`, `df -h`, `ip a`, `history`, `theme` and `open`.
-  Software has live search and category filters; MPV has speed, loop and seek
-  controls; Notes has live counts and `.txt` export. The desktop tree stays
-  mounted while hidden during the Media Box detour so window state survives.
+  `ls [dir]`, `cat`, `mkdir`, `touch`, `rm`, `free -h`, `df -h`, `ip a`,
+  `history`, `theme`, `wifi scan` (virtual lab) and `open`. Files creates,
+  uploads, renames and deletes entries in the persistent VFS; opening a text
+  file loads it in Notes, where Save writes it back. Software has live search,
+  category filters including Local Apps, and installs/removes AppImages and
+  FlipCTL `.fap.*` scripts in `~/Apps`; Network Lab edits the virtual Wi-Fi APs.
+  MPV has speed, loop and seek controls; Notes has live counts and `.txt`
+  export. The desktop tree stays mounted while hidden during the Media Box
+  detour so window state survives.
+- **Virtual file system and Wi-Fi lab** (`src/flipper/vfs.ts`,
+  `src/flipper/networkLab.ts`): module stores outside `DemoState`, exposed to
+  React through `useSyncExternalStore`. The VFS persists under
+  `flipper-one-demo.vfs.v1` and seeds `/home/lab` plus `~/Apps`; uploads validate
+  AppImage magic (`ELF` + `AI\x01`/`AI\x02`) or the `# /// flipctl` script
+  manifest before a file becomes a local app (`local:<filename>`), shown in
+  Software, the handheld Apps filter (Local Apps), app info and app switcher.
+  AppImages are never executed. The lab persists under
+  `flipper-one-demo.network-lab.v1`; `labWifiNetworks()`,
+  `labWifiAudits()` and `labWifiCameras()` derive the handheld scanner, audit
+  and cam-detector lists (including virtual signal drift) from those APs only.
+  Nothing reads the host's real Wi-Fi adapter.
 - **External visibility** (`engine.ts`): `showTv(state)` is true for the Media
   profile or the Media Box app; `showDesktop(state)` is true for the Desktop
   profile. `Demo.tsx` switches the stage to a two-column split when either is

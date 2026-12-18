@@ -38,6 +38,7 @@ export type LabAppId =
   | "modules";
 
 export type CustomAppId = `custom:${string}`;
+export type LocalAppId = `local:${string}`;
 
 /** Plain-data state slice of one app loaded from `/apps`. */
 export type CustomState = Record<string, unknown>;
@@ -57,7 +58,8 @@ export type AppId =
   | "speedtest"
   | "modem"
   | LabAppId
-  | CustomAppId;
+  | CustomAppId
+  | LocalAppId;
 
 export type OSProfileId = "normal" | "desktop" | "media" | "router" | "minimal" | "nogfx";
 

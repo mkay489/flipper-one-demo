@@ -1612,6 +1612,609 @@
   text-overflow: ellipsis;
 }
 
+/* Files: persistent VFS actions, prompts and drag-drop */
+
+.files__main {
+  position: relative;
+}
+
+.files__actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px 5px;
+  border-bottom: 1px solid #23242a;
+  background: #0b0c0f;
+}
+
+.files__actions button {
+  height: 15px;
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.035);
+  color: #b9b4ac;
+  font-family: var(--font-mono);
+  font-size: 6px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.files__actions button:hover:not(:disabled) {
+  border-color: #ff8a24;
+  color: #fff;
+}
+
+.files__actions button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.files__fileinput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.files__prompt,
+.files__confirm {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  border-bottom: 1px solid #23242a;
+  background: #101114;
+  color: #c7c3bc;
+  font-size: 7px;
+}
+
+.files__prompt span {
+  color: #ff9b3d;
+  font-family: var(--font-mono);
+  font-size: 6px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.files__prompt input {
+  flex: 1;
+  min-width: 70px;
+  height: 16px;
+  padding: 1px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 1px;
+  outline: none;
+  background: #060709;
+  color: #f1ece4;
+  font-family: var(--font-mono);
+  font-size: 7px;
+}
+
+.files__prompt input:focus {
+  border-color: #ff8a24;
+}
+
+.files__prompt button,
+.files__confirm button {
+  height: 15px;
+  padding: 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #d8d2c8;
+  font-size: 6.5px;
+  cursor: pointer;
+}
+
+.files__prompt button[type="submit"] {
+  border-color: rgba(255, 130, 0, 0.65);
+  background: rgba(255, 130, 0, 0.18);
+  color: #ffb15c;
+}
+
+.files__error {
+  flex-basis: 100%;
+  color: #ff8c6a;
+  font-size: 6.5px;
+  font-style: normal;
+}
+
+.files__confirm {
+  justify-content: space-between;
+}
+
+.files__confirm span strong {
+  color: #fff2e1;
+}
+
+.files__notice {
+  flex: none;
+  margin: 0;
+  padding: 2px 6px;
+  overflow: hidden;
+  border-bottom: 1px solid #23242a;
+  font-family: var(--font-mono);
+  font-size: 6.4px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files__notice--ok {
+  background: rgba(70, 180, 140, 0.12);
+  color: #8fe0c2;
+}
+
+.files__notice--warn {
+  background: rgba(255, 110, 70, 0.12);
+  color: #ff9f86;
+}
+
+.files__notice--info {
+  background: rgba(255, 140, 30, 0.1);
+  color: #ffbe7d;
+}
+
+.files__empty {
+  margin: 10px 6px;
+  color: #8d877e;
+  font-size: 7.5px;
+  line-height: 1.45;
+}
+
+.files__hint {
+  margin-top: auto;
+  padding: 4px 5px 2px;
+  color: #5e5a55;
+  font-family: var(--font-mono);
+  font-size: 5.4px;
+  line-height: 1.3;
+}
+
+.files__row.is-app .files__name {
+  color: #ffbe7d;
+}
+
+.files__icon--app {
+  color: #ff9b3d;
+}
+
+.files__drop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border: 1px dashed #ff9b3d;
+  background: rgba(15, 10, 5, 0.92);
+  color: #ffcf9e;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.files.is-dragover .files__main {
+  outline: 1px dashed rgba(255, 155, 61, 0.55);
+  outline-offset: -2px;
+}
+
+/* Software: local AppImage / FlipCTL script install */
+
+.software {
+  position: relative;
+}
+
+.software__bar {
+  gap: 4px;
+}
+
+.software__title {
+  font-size: 6px;
+}
+
+.software__installbtn {
+  flex: none;
+  height: 17px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 130, 0, 0.65);
+  border-radius: 1px;
+  background: rgba(255, 130, 0, 0.16);
+  color: #ffb15c;
+  font-family: var(--font-mono);
+  font-size: 6.5px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.software__installbtn:hover {
+  border-color: #ffb15c;
+  background: rgba(255, 130, 0, 0.28);
+  color: #fff;
+}
+
+.software__notice {
+  flex: none;
+  margin: 0;
+  padding: 3px 6px;
+  border-bottom: 1px solid #23242a;
+  font-family: var(--font-mono);
+  font-size: 6.4px;
+  line-height: 1.35;
+}
+
+.software__notice--ok {
+  background: rgba(70, 180, 140, 0.12);
+  color: #8fe0c2;
+}
+
+.software__notice--warn {
+  background: rgba(255, 110, 70, 0.12);
+  color: #ff9f86;
+}
+
+.software__notice--info {
+  background: rgba(255, 140, 30, 0.1);
+  color: #ffbe7d;
+}
+
+.software__detail p.software__note {
+  margin: 0;
+  padding: 4px 5px;
+  border-left: 2px solid #ff8a24;
+  background: rgba(255, 130, 0, 0.07);
+  color: #c9b8a4;
+  font-size: 7px;
+  line-height: 1.4;
+}
+
+.software__drop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border: 1px dashed #ff9b3d;
+  background: rgba(15, 10, 5, 0.92);
+  color: #ffcf9e;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.software.is-dragover .software__body {
+  outline: 1px dashed rgba(255, 155, 61, 0.55);
+  outline-offset: -2px;
+}
+
+/* Network Lab: virtual Wi-Fi access points */
+
+.netlab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 6px 7px;
+  overflow-y: auto;
+  background: #07080a;
+  color: #c7c3bc;
+  font-size: 8px;
+}
+
+.netlab__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.netlab__head > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.netlab__kicker {
+  color: #ff9b3d;
+  font-family: var(--font-mono);
+  font-size: 6px;
+  letter-spacing: 0.08em;
+}
+
+.netlab__head strong {
+  color: #fff2e1;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.netlab__head-actions {
+  display: flex;
+  gap: 3px;
+}
+
+.netlab__head-actions button,
+.netlab__row-actions button {
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.035);
+  color: #b9b4ac;
+  font-family: var(--font-mono);
+  font-size: 6px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.netlab__head-actions button:hover:not(:disabled),
+.netlab__row-actions button:hover {
+  border-color: #ff8a24;
+  color: #fff;
+}
+
+.netlab__head-actions button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.netlab__note {
+  margin: 5px 0;
+  padding: 4px 6px;
+  border-left: 2px solid #ff8a24;
+  background: rgba(255, 130, 0, 0.07);
+  color: #b9a895;
+  font-size: 7px;
+  line-height: 1.4;
+}
+
+.netlab__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 5px;
+}
+
+.netlab__bar span {
+  color: #7f7b74;
+  font-family: var(--font-mono);
+  font-size: 5.8px;
+}
+
+.netlab__bar .bpage__btn,
+.netlab__form-actions .bpage__btn {
+  min-height: 18px;
+  padding: 2px 7px;
+  font-size: 7px;
+}
+
+.netlab__form {
+  margin: 2px 0 5px;
+  padding: 5px 6px;
+  border: 1px solid #23242a;
+  background: #0c0d10;
+}
+
+.netlab__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 6px;
+}
+
+.netlab__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #8b7b6c;
+  font-family: var(--font-mono);
+  font-size: 5.8px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.netlab__field--wide {
+  grid-column: 1 / -1;
+}
+
+.netlab__field span {
+  color: #ffb15c;
+}
+
+.netlab__field input:not([type="range"]),
+.netlab__field select {
+  height: 17px;
+  padding: 1px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 1px;
+  outline: none;
+  background: #060709;
+  color: #f1ece4;
+  font-family: var(--font-mono);
+  font-size: 7px;
+}
+
+.netlab__field input:focus,
+.netlab__field select:focus {
+  border-color: #ff8a24;
+}
+
+.netlab__field input[type="range"] {
+  width: 100%;
+  height: 12px;
+  accent-color: #ff8a24;
+}
+
+.netlab__check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #c7c1b8;
+  font-family: var(--font-mono);
+  font-size: 6.4px;
+}
+
+.netlab__check input {
+  accent-color: #ff8a24;
+}
+
+.netlab__error {
+  margin: 3px 0 0;
+  color: #ff9f86;
+  font-family: var(--font-mono);
+  font-size: 6.4px;
+}
+
+.netlab__form-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.netlab__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+}
+
+.netlab__row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 5px;
+  border: 1px solid #1c1d22;
+  background: #0a0b0e;
+}
+
+.netlab__row:hover {
+  border-color: #2d2f36;
+}
+
+.netlab__dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ff8a24;
+  box-shadow: 0 0 5px rgba(255, 120, 0, 0.7);
+}
+
+.netlab__ssid {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  max-width: 118px;
+  overflow: hidden;
+  color: #fff2e1;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.netlab__ssid em {
+  flex: none;
+  padding: 1px 3px;
+  border: 1px solid rgba(255, 130, 0, 0.45);
+  color: #ffb15c;
+  font-family: var(--font-mono);
+  font-size: 5px;
+  font-style: normal;
+  text-transform: uppercase;
+}
+
+.netlab__meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #8d877e;
+  font-family: var(--font-mono);
+  font-size: 5.8px;
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.netlab__row-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.netlab__empty {
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px dashed #2b2d34;
+  color: #8d877e;
+  font-size: 7.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Keep primary actions visible without scrolling inside small windows */
+
+.software__detail {
+  padding-bottom: 0;
+}
+
+.software__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: auto;
+  padding: 4px 0 5px;
+  border-top: 1px solid #23242a;
+  background: #07080a;
+}
+
+.netlab--editing .netlab__list,
+.netlab--editing .netlab__note {
+  display: none;
+}
+
+.netlab {
+  padding: 5px 6px;
+}
+
+.netlab__note {
+  margin: 4px 0;
+  padding: 3px 5px;
+}
+
+.netlab__form {
+  margin: 2px 0 0;
+  padding: 4px 5px;
+}
+
+.netlab__grid {
+  gap: 3px 5px;
+}
+
+.netlab__field {
+  gap: 1px;
+}
+
+.netlab__field input:not([type="range"]),
+.netlab__field select {
+  height: 15px;
+}
+
+.netlab__form-actions {
+  margin-top: 4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .desktop-screen button.desk-top__clock,
   .desktop-screen button.desk-top__icon,

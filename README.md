@@ -67,18 +67,24 @@ mock data drawn on a canvas.
   on-page remote.
 - **Desktop Mode over USB-C DisplayPort** — a dark/orange desktop with the
   official Flipper splash logo bottom right, orange wallpaper geometry,
-  full-width dock, pre-opened log terminal and teal system monitor, plus file
-  manager, browser, notes with `.txt` export, settings, software/app manager
-  with live search and category filters, MPV media player with speed, loop and
-  seek controls, window snapping (Alt+Arrows), app search (Ctrl+Space),
+  full-width dock, pre-opened log terminal and teal system monitor, plus a
+  persistent virtual file manager (create, upload, rename, delete; saved in
+  localStorage), browser, notes with `.txt` export, settings, software/app
+  manager with live search and category filters (installs local AppImages and
+  FlipCTL `.fap.*` scripts into `~/Apps`, validates ELF/AppImage and manifest
+  headers, shows SHA-256, removes them), Network Lab (virtual Wi-Fi access
+  points), MPV media player with speed, loop and seek controls, window
+  snapping (Alt+Arrows), app search (Ctrl+Space),
   calendar popover, notification center, window overview and shortcut help
   (`?`). Press **F** or the fullscreen button to use the desktop fullscreen
   (Esc exits). Window state survives a detour through the Media Box app.
 - **SDR and FPV** — 48-channel 5.8 GHz analog FPV receiver with scan, tuning,
   gain, fit, stream and auto-tune; plus a wideband Radio Detector.
-- **Wi-Fi and network lab** — Wi-Fi Scanner, Wi-Fi Cam Detector, WLAN Security
-  audit, Network Scanner with passive log, Ping, Speed Test, Browser, multi-WAN
-  router views, 5G modem with SIM/eSIM and antenna telemetry.
+- **Wi-Fi and network lab** — Network Lab in Desktop Mode defines the virtual
+  access points; Wi-Fi Scanner, Wi-Fi Cam Detector and WLAN Security audit read
+  only those APs (empty lab = no networks, never a host scan). Plus Network
+  Scanner with passive log, Ping, Speed Test, Browser, multi-WAN router views,
+  5G modem with SIM/eSIM and antenna telemetry.
 - **Expansion Bay** — M.2 and GPIO modules: 5G, LoRa (Meshtastic / MeshCore /
   Reticulum), GNSS, SDR, camera, walkie-talkie, NVMe, NPU and Power Bank.
 - **Hardware test tools** — Thermals, Disk Benchmark, Dither Test, Tone Lab,
@@ -103,9 +109,11 @@ mock data drawn on a canvas.
 5. **Window overview** — Focus/Open, Minimize and Close for every window plus
    a Show desktop toggle.
 6. **Expanded terminal commands** — `date`, `uptime`, `whoami`, `pwd`, `ls`,
-   `cat`, `free -h`, `df -h`, `ip a`, `history`, `theme` and `open <app>`.
+   `cat`, `mkdir`, `touch`, `rm`, `free -h`, `df -h`, `ip a`, `history`,
+   `theme`, `wifi scan` (virtual lab) and `open <app>`.
 7. **Software manager search and category filters** — live search, category
-   chips with counts and an empty state across all 86 apps.
+   chips with counts and an empty state across all 86 apps, plus local
+   AppImage/FlipCTL script install and removal.
 8. **MPV controls** — playback speed (0.5x/1x/1.5x/2x), loop toggle and a
    clickable seek bar.
 9. **Notes enhancements** — live word/character/line counts and `.txt` export.
@@ -128,8 +136,8 @@ mock data drawn on a canvas.
 16. **Firewall toggle** — Quick Settings and Routing row for the simulated
     default-drop policy.
 17. **Apps category filter** — VIEW cycles All, Network, Media, System, Tools,
-    Games and Custom Apps (all 51 `/apps` apps); the breadcrumb shows the active
-    filter.
+    Games, Custom Apps (all 51 `/apps` apps) and Local Apps (installed from
+    `~/Apps`); the breadcrumb shows the active filter.
 18. **Notification history** — Quick Settings → Notifications lists recent
     toasts with timestamps, even when DND hid them.
 
@@ -315,6 +323,8 @@ src/
   flipper/
     types.ts               state and action types
     data.ts                profiles, app catalog, mock datasets, hotspot geometry
+    vfs.ts                 localStorage-backed virtual file system and local apps
+    networkLab.ts          virtual Wi-Fi access points used by the handheld
     engine.ts              pure reducer: keys, boot, profiles, app logic
     toast.ts               shared toast/notification emitter (DND + history)
     draw.ts                LCD renderer (256×144) + amber greyscale blitter

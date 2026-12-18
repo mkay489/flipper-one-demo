@@ -1,6 +1,8 @@
 import type { AppId, Key, OSProfileId } from "./types";
 import { LAB_APP_META } from "./lab/catalog";
 import { CUSTOM_APP_META } from "./custom/registry";
+import { localAppList } from "./vfs";
+import type { LocalAppInfo } from "./vfs";
 
 export const PANEL = { width: 256, height: 144 } as const;
 
@@ -274,9 +276,30 @@ export const APPS: AppMeta[] = [
   ...CUSTOM_APP_META,
 ];
 
-/** Apps currently installed on the simulated device (all minus removed ones). */
+/** Map a local app record from ~/Apps to the shared app metadata shape. */
+export function localAppMeta(app: LocalAppInfo): AppMeta {
+  return {
+    id: app.id,
+    name: app.name,
+    description: app.description,
+    icon: "apps_animated.png",
+    status: app.kind === "appimage" ? "AppImage" : "script",
+    runtime: app.runtime,
+  };
+}
+
+/** Local apps installed from ~/Apps in Desktop Mode. */
+export function localApps(): AppMeta[] {
+  return localAppList().map(localAppMeta);
+}
+
+/** Apps currently installed on the simulated device (catalog minus removed ones, plus local apps). */
 export function installedApps(removed: readonly AppId[]): AppMeta[] {
-  return APPS.filter((app) => !removed.includes(app.id));
+  return [...APPS.filter((app) => !removed.includes(app.id)), ...localApps()];
+}
+
+export function findAppMeta(id: string): AppMeta | undefined {
+  return APPS.find((app) => app.id === id) ?? localApps().find((app) => app.id === id);
 }
 
 export const ICON_FILES = [
@@ -344,16 +367,6 @@ export interface WifiNetwork {
   bssid: string;
 }
 
-export const WIFI_NETWORKS: WifiNetwork[] = [
-  { ssid: "Flipper One", security: "WPA3", channel: 36, freq: "5 GHz", base: 92, bssid: "A4:2B:8C:11:7E:20" },
-  { ssid: "Handheld-Guest", security: "WPA2", channel: 6, freq: "2.4 GHz", base: 78, bssid: "A4:2B:8C:11:7E:21" },
-  { ssid: "TowerNet 5G", security: "WPA3", channel: 100, freq: "5 GHz", base: 67, bssid: "F0:9F:C2:44:0A:91" },
-  { ssid: "Home_2.4", security: "WPA2", channel: 1, freq: "2.4 GHz", base: 58, bssid: "E8:94:F6:32:1D:04" },
-  { ssid: "Cafe_Free", security: "OPEN", channel: 11, freq: "2.4 GHz", base: 44, bssid: "3C:84:6A:9E:12:B7" },
-  { ssid: "Neighbor-IoT", security: "WPA2", channel: 40, freq: "5 GHz", base: 33, bssid: "50:C7:BF:07:66:12" },
-  { ssid: "Workshop-6E", security: "WPA3", channel: 37, freq: "6 GHz", base: 26, bssid: "D8:3A:DD:5A:90:3F" },
-];
-
 export interface WifiCamera {
   name: string;
   kind: string;
@@ -369,79 +382,6 @@ export interface WifiCamera {
   shortReason: string;
 }
 
-export const WIFI_CAMERAS: WifiCamera[] = [
-  {
-    name: "FRONT-DOOR-CAM",
-    kind: "Doorbell",
-    vendor: "Espressif",
-    model: "ESP32-CAM",
-    bssid: "84:F7:03:6A:2C:10",
-    channel: 6,
-    freq: "2.4 GHz",
-    dbm: -48,
-    distance: "~3 m",
-    confidence: 96,
-    reason: "Camera OUI + RTSP/ONVIF probe + constant uplink",
-    shortReason: "OUI + RTSP probe",
-  },
-  {
-    name: "BabyCam_2F",
-    kind: "Baby monitor",
-    vendor: "Tuya Smart",
-    model: "TY-WCAM01",
-    bssid: "18:69:D8:4B:11:7A",
-    channel: 11,
-    freq: "2.4 GHz",
-    dbm: -57,
-    distance: "~6 m",
-    confidence: 91,
-    reason: "Tuya camera OUI + P2P keepalive traffic",
-    shortReason: "Tuya OUI + P2P",
-  },
-  {
-    name: "IPCam-4A2C",
-    kind: "IP camera",
-    vendor: "Hikvision",
-    model: "DS-2CD2",
-    bssid: "44:19:B6:4A:2C:91",
-    channel: 3,
-    freq: "2.4 GHz",
-    dbm: -63,
-    distance: "~9 m",
-    confidence: 88,
-    reason: "ONVIF multicast + RTSP server banner",
-    shortReason: "ONVIF + RTSP",
-  },
-  {
-    name: "PTZ-GARDEN",
-    kind: "PTZ camera",
-    vendor: "Reolink",
-    model: "RLC-820A",
-    bssid: "EC:71:DB:09:7F:42",
-    channel: 36,
-    freq: "5 GHz",
-    dbm: -67,
-    distance: "~12 m",
-    confidence: 82,
-    reason: "Camera OUI + RTSP port 554 open",
-    shortReason: "Camera OUI + port 554",
-  },
-  {
-    name: "DASHCAM_AP",
-    kind: "Dashcam",
-    vendor: "70mai",
-    model: "A800S",
-    bssid: "A0:BD:1D:66:0E:31",
-    channel: 1,
-    freq: "2.4 GHz",
-    dbm: -72,
-    distance: "~16 m",
-    confidence: 74,
-    reason: "Dashcam AP name pattern + camera OUI",
-    shortReason: "AP pattern + OUI",
-  },
-];
-
 export interface WifiAudit {
   ssid: string;
   security: string;
@@ -454,93 +394,6 @@ export interface WifiAudit {
   advice: string;
   level: "ok" | "warn" | "risk";
 }
-
-export const WIFI_AUDITS: WifiAudit[] = [
-  {
-    ssid: "Flipper One",
-    security: "WPA3-SAE",
-    grade: "A",
-    score: 94,
-    channel: 36,
-    freq: "5 GHz",
-    bssid: "A4:2B:8C:11:7E:20",
-    issues: ["PMF required", "No WPS"],
-    advice: "No action needed.",
-    level: "ok",
-  },
-  {
-    ssid: "Workshop-6E",
-    security: "WPA3-SAE",
-    grade: "A",
-    score: 90,
-    channel: 37,
-    freq: "6 GHz",
-    bssid: "D8:3A:DD:5A:90:3F",
-    issues: ["PMF enabled", "WPA3 only"],
-    advice: "No action needed.",
-    level: "ok",
-  },
-  {
-    ssid: "TowerNet 5G",
-    security: "WPA3 / WPA2",
-    grade: "B",
-    score: 80,
-    channel: 100,
-    freq: "5 GHz",
-    bssid: "F0:9F:C2:44:0A:91",
-    issues: ["Transition mode", "WPA2 fallback"],
-    advice: "Use WPA3-only where possible.",
-    level: "warn",
-  },
-  {
-    ssid: "Handheld-Guest",
-    security: "WPA2-PSK",
-    grade: "B",
-    score: 72,
-    channel: 6,
-    freq: "2.4 GHz",
-    bssid: "A4:2B:8C:11:7E:21",
-    issues: ["WPA2 only", "PMF optional"],
-    advice: "Enable PMF and WPA3 transition.",
-    level: "warn",
-  },
-  {
-    ssid: "Home_2.4",
-    security: "WPA2-PSK",
-    grade: "C",
-    score: 58,
-    channel: 1,
-    freq: "2.4 GHz",
-    bssid: "E8:94:F6:32:1D:04",
-    issues: ["WPS enabled", "WPA2 only"],
-    advice: "Disable WPS, move to WPA3.",
-    level: "warn",
-  },
-  {
-    ssid: "Neighbor-IoT",
-    security: "WPA2-PSK",
-    grade: "D",
-    score: 42,
-    channel: 40,
-    freq: "5 GHz",
-    bssid: "50:C7:BF:07:66:12",
-    issues: ["WPS PIN active", "Default admin"],
-    advice: "Disable WPS and change default login.",
-    level: "risk",
-  },
-  {
-    ssid: "Cafe_Free",
-    security: "OPEN",
-    grade: "F",
-    score: 14,
-    channel: 11,
-    freq: "2.4 GHz",
-    bssid: "3C:84:6A:9E:12:B7",
-    issues: ["No encryption", "Evil twin suspected"],
-    advice: "Use a VPN; avoid sensitive traffic.",
-    level: "risk",
-  },
-];
 
 export interface FpvChannel {
   name: string;
