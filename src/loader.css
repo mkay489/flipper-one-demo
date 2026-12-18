@@ -333,7 +333,7 @@
 .loader__hint {
   flex: none;
   padding-bottom: 2px;
-  color: #77756f;
+  color: var(--loader-muted);
   font-family: "OpenMono", ui-monospace, monospace;
   font-size: 10px;
   font-weight: 400;

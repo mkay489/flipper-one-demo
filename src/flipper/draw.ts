@@ -2072,8 +2072,8 @@ function drawLocalApp(ctx: CanvasRenderingContext2D, app: AppId): void {
   drawPair(ctx, "File", `~/Apps/${local.fileName}`, 78);
   drawPair(ctx, "Size", formatBytes(local.size), 90);
   drawPair(ctx, "SHA-256", `${local.sha256.slice(0, 12)}...`, 102);
-  text(ctx, fit(ctx, "Installed in ~/Apps", "title", 236), 10, 116, "title", C.mid);
-  text(ctx, fit(ctx, "ARM64 app - runs on Flipper One", "title", 236), 10, 127, "title", C.mid);
+  text(ctx, fit(ctx, "Installed in ~/Apps", "title", 236), 10, 114, "title", C.mid);
+  text(ctx, fit(ctx, "ARM64 app - runs on Flipper One", "title", 236), 10, 126, "title", C.mid);
 }
 
 function drawScreen(ctx: CanvasRenderingContext2D, s: DemoState, now: number, assets: Assets): void {

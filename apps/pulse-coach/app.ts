@@ -81,11 +81,8 @@ export default defineApp<State>({
         fill(gfx, x + 24, 78, 1, 8, C.ink);
       }
     }
-    text(gfx, "Z1", 104, 96, "row", C.dim);
-    text(gfx, "Z5", 248, 96, "row", C.dim, "right");
-
-    rule(gfx, 4, 252, 99, C.divider);
-    fill(gfx, 8, 103, 240, 17, C.white);
+    rule(gfx, 4, 252, 92, C.divider);
+    fill(gfx, 8, 96, 240, 17, C.white);
     const shift = state.running ? (now / 900) % 1 : 0;
     gfx.beginPath();
     for (let x = 0; x <= 240; x += 2) {
@@ -95,7 +92,7 @@ export default defineApp<State>({
       else if (phase > 0.45 && phase < 0.5) v = 1;
       else if (phase > 0.5 && phase < 0.56) v = -0.55;
       else v = Math.sin(phase * 40) * 0.06;
-      const py = Math.round(111 + v * 7);
+      const py = Math.round(104 + v * 6);
       if (x === 0) gfx.moveTo(8, py);
       else gfx.lineTo(8 + x, py);
     }
@@ -103,6 +100,6 @@ export default defineApp<State>({
     gfx.lineWidth = 1;
     gfx.stroke();
 
-    text(gfx, state.running ? "RUNNING / L/R zone  UP/DN bpm" : "PAUSED / OK or RUN to start", 8, 128, "row", C.dim, "left", 244);
+    text(gfx, state.running ? "RUNNING / L/R zone  UP/DN bpm" : "PAUSED / OK or RUN to start", 8, 126, "row", C.dim, "left", 244);
   },
 });

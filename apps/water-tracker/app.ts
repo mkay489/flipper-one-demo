@@ -49,10 +49,10 @@ export default defineApp<State>({
     const progress = clamp(state.glasses / state.goal, 0, 1);
     breadcrumb(gfx, "Water Tracker");
     fill(gfx, 4, 28, 248, 34, C.black);
-    text(gfx, `${liters.toFixed(2)} L`, 10, 51, "active", C.white);
-    text(gfx, `of ${goalLiters.toFixed(2)} L`, 246, 51, "row", C.white, "right");
-    text(gfx, `${state.glasses}/${state.goal} glasses`, 10, 41, "row", C.mid);
-    text(gfx, `${Math.round(progress * 100)}%`, 246, 41, "row", C.mid, "right");
+    text(gfx, `${state.glasses}/${state.goal} glasses`, 10, 39, "row", C.mid);
+    text(gfx, `${Math.round(progress * 100)}%`, 246, 39, "row", C.mid, "right");
+    text(gfx, `${liters.toFixed(2)} L`, 10, 55, "active", C.white);
+    text(gfx, `of ${goalLiters.toFixed(2)} L`, 246, 55, "row", C.white, "right");
     const slots = Math.min(14, state.goal);
     for (let i = 0; i < slots; i += 1) {
       const x = 8 + i * 17;

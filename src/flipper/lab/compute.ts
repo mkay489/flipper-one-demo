@@ -997,12 +997,12 @@ function audioMenuDraw(ctx: CanvasRenderingContext2D, state: DemoState, now: num
   text(ctx, a.running ? "Host: Lab-PC" : "Host: -", 243, 60, "title", a.running ? C.ink : C.mid, "right", 120);
   if (a.running && now % 1200 < 700) fill(ctx, 102, 50, 4, 4, C.black);
 
-  rule(ctx, 8, 248, 76, C.divider);
-  text(ctx, "Sample rate", 10, 90, "title", C.mid);
-  text(ctx, `‹ ${AUDIO_RATES[clamp(Math.round(a.value), 0, 2)]} ›`, 246, 90, "active", C.ink, "right");
-  rule(ctx, 8, 248, 96, C.divider);
-  text(ctx, "S16_LE · 2 ch · async", 10, 109, "title", C.ink, "left", 150);
-  text(ctx, muted ? "MUTE" : a.running ? "STREAM" : "READY", 246, 109, "title", muted ? C.mid : C.ink, "right");
+  rule(ctx, 8, 248, 72, C.divider);
+  text(ctx, "Sample rate", 10, 84, "title", C.mid);
+  text(ctx, `‹ ${AUDIO_RATES[clamp(Math.round(a.value), 0, 2)]} ›`, 246, 84, "active", C.ink, "right");
+  rule(ctx, 8, 248, 89, C.divider);
+  text(ctx, "S16_LE · 2 ch · async", 10, 99, "title", C.ink, "left", 150);
+  text(ctx, muted ? "MUTE" : a.running ? "STREAM" : "READY", 246, 99, "title", muted ? C.mid : C.ink, "right");
 
   const level = (phase: number) => {
     if (!a.running || muted) return 0;
@@ -1011,12 +1011,12 @@ function audioMenuDraw(ctx: CanvasRenderingContext2D, state: DemoState, now: num
   };
   const l = level(0.3);
   const r = level(1.8);
-  text(ctx, "L", 8, 119, "title", C.mid);
-  gauge(ctx, 20, 114, 176, 5, l);
-  text(ctx, `${Math.round(l * 100)}%`, 246, 119, "title", C.mid, "right");
-  text(ctx, "R", 8, 127, "title", C.mid);
-  gauge(ctx, 20, 122, 176, 5, r);
-  text(ctx, `${Math.round(r * 100)}%`, 246, 127, "title", C.mid, "right");
+  text(ctx, "L", 8, 113, "title", C.mid);
+  gauge(ctx, 20, 108, 176, 5, l);
+  text(ctx, `${Math.round(l * 100)}%`, 246, 113, "title", C.mid, "right");
+  text(ctx, "R", 8, 126, "title", C.mid);
+  gauge(ctx, 20, 121, 176, 5, r);
+  text(ctx, `${Math.round(r * 100)}%`, 246, 126, "title", C.mid, "right");
 }
 
 function audioDraw(ctx: CanvasRenderingContext2D, state: DemoState, app: LabAppId, now: number): void {
@@ -1166,8 +1166,8 @@ function kbDraw(ctx: CanvasRenderingContext2D, state: DemoState, app: LabAppId, 
       frameChamfer(ctx, px - 7, py - 7, 14, 14, { tl: 3, tr: 3, br: 3, bl: 3 }, 1, C.white, C.ink);
       text(ctx, "CLICK", 35, 51, "title", C.ink);
     }
-    text(ctx, "ARROWS MOVE · OK CLICK", 128, 119, "title", C.mid, "center", 240);
-    text(ctx, `X ${Math.round(a.value)}%  Y ${Math.round(a.value2)}%`, 128, 127, "title", C.dim, "center", 240);
+    text(ctx, "ARROWS MOVE · OK CLICK", 128, 114, "title", C.mid, "center", 240);
+    text(ctx, `X ${Math.round(a.value)}%  Y ${Math.round(a.value2)}%`, 128, 126, "title", C.dim, "center", 240);
     return;
   }
 

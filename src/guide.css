@@ -98,7 +98,7 @@
 
 .guide__grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border-top: 1px solid var(--line, rgba(255, 255, 255, 0.13));
 }
 
@@ -117,6 +117,26 @@
 
 .guide__col:not(:first-child) {
   padding-left: clamp(18px, 2.2vw, 30px);
+}
+
+.guide__col.guide__col--try {
+  grid-column: 1 / -1;
+  padding: clamp(26px, 2.8vw, 36px) 0 6px;
+  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.13));
+  border-right: 0;
+}
+
+.guide__col--try .tries {
+  columns: 2;
+  column-gap: clamp(28px, 4.5vw, 64px);
+}
+
+.guide__col--try .tries li {
+  break-inside: avoid;
+}
+
+.guide__col--try .tries p {
+  max-width: 62ch;
 }
 
 .guide__num {
@@ -450,6 +470,12 @@
 
   .site-footer__links {
     justify-content: flex-start;
+  }
+}
+
+@media (max-width: 760px) {
+  .guide__col--try .tries {
+    columns: 1;
   }
 }
 

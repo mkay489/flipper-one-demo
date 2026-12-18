@@ -104,6 +104,6 @@ export default defineApp<State>({
       }
     }
 
-    text(gfx, "L/R style  UP/DN word  EDIT invert  OK next", 6, 126, "row", C.dim, "left", 244);
+    text(gfx, "L/R style  UP/DN word  EDIT flip  OK", 6, 125, "row", C.dim, "left", 244);
   },
 });

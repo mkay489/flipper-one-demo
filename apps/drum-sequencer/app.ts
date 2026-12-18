@@ -96,6 +96,6 @@ export default defineApp<State>({
       if (row % 2 === 1) fill(gfx, x0, y + 12, COLS * stepX, 1, C.rule);
     });
 
-    text(gfx, "L/R step  UP/DN track  OK toggle  RUN play", 6, 127, "row", C.dim, "left", 244);
+    text(gfx, "L/R step UP/DN track OK toggle RUN play", 6, 126, "row", C.dim, "left", 244);
   },
 });

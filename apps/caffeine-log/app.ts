@@ -64,8 +64,8 @@ export default defineApp<State>({
     const cups = state.counts.reduce((sum, count) => sum + count, 0);
     breadcrumb(gfx, "Caffeine Log / mock tracker");
     text(gfx, `${total} mg`, 6, 45, "active", C.ink);
-    gauge(gfx, 122, 36, 128, 8, Math.min(1, total / 400));
-    text(gfx, `${cups} cups / ${Math.round((total / 400) * 100)}% of 400 mg`, 122, 45, "row", total > 400 ? C.ink : C.mid, "left", 126);
+    gauge(gfx, 116, 30, 132, 6, Math.min(1, total / 400));
+    text(gfx, `${cups} cups / ${Math.round((total / 400) * 100)}% of 400`, 246, 45, "row", total > 400 ? C.ink : C.mid, "right", 132);
     const rows = DRINKS.map((drink, i) => ({
       label: drink.name,
       status: `x${state.counts[i]} / ${state.counts[i] * drink.mg} mg`,

@@ -83,19 +83,19 @@ export default defineApp<State>({
     for (let i = 0; i < 4; i += 1) {
       const [x, y] = PAD_POS[i];
       const active = activePad === i;
+      if (state.cursor === i) selectedFrame(gfx, x - 2, y - 2, 68, 40);
       fill(gfx, x, y, 64, 36, active ? C.black : 238);
       stroke(gfx, x, y, 64, 36, C.ink);
       text(gfx, ROMAN[i], x + 32, y + 24, "active", active ? C.white : C.ink, "center");
-      if (state.cursor === i) selectedFrame(gfx, x - 2, y - 2, 68, 40);
     }
 
-    text(gfx, `SCORE ${state.score}`, 158, 54, "active", C.ink, "left", 90);
-    text(gfx, `BEST ${state.best}`, 158, 72, "row", C.mid);
+    text(gfx, `SCORE ${state.score}`, 158, 52, "active", C.ink, "left", 90);
+    text(gfx, `BEST ${state.best}`, 158, 68, "row", C.mid);
     const label =
       state.mode === "show" ? "WATCH" : state.mode === "input" ? "YOUR TURN" : state.mode === "lost" ? "GAME OVER" : "READY";
-    text(gfx, label, 158, 90, "row", C.ink);
-    text(gfx, `LEN ${state.seq.length} / +1 per round`, 158, 104, "title", C.dim, "left", 90);
-    text(gfx, state.mode === "idle" || state.mode === "lost" ? "OK/RUN start" : "OK press pad", 158, 117, "title", C.dim, "left", 90);
-    text(gfx, "RUN new game", 158, 127, "title", C.dim, "left", 90);
+    text(gfx, label, 158, 84, "row", C.ink);
+    text(gfx, `LEN ${state.seq.length} / +1 per round`, 158, 99, "title", C.dim, "left", 90);
+    text(gfx, state.mode === "idle" || state.mode === "lost" ? "OK/RUN start" : "OK press pad", 158, 112, "title", C.dim, "left", 90);
+    text(gfx, "RUN new game", 158, 124, "title", C.dim, "left", 90);
   },
 });

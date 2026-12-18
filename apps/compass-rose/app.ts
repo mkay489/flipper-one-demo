@@ -50,9 +50,9 @@ export default defineApp<State>({
 
   draw(gfx, { state, now }) {
     breadcrumb(gfx, "Compass Rose / simulated heading");
-    const cx = 62;
-    const cy = 77;
-    const r = 37;
+    const cx = 60;
+    const cy = 72;
+    const r = 30;
     const line = (x1: number, y1: number, x2: number, y2: number, width: number, color: number) => {
       gfx.strokeStyle = g(color);
       gfx.lineWidth = width;
@@ -73,9 +73,9 @@ export default defineApp<State>({
       line(cx + Math.sin(angle) * inner, cy - Math.cos(angle) * inner, cx + Math.sin(angle) * r, cy - Math.cos(angle) * r, 1, i % 6 === 0 ? C.ink : C.dim);
     }
     text(gfx, "N", cx, cy - r - 4, "row", C.ink, "center");
-    text(gfx, "E", cx + r + 6, cy + 3, "row", C.mid, "center");
-    text(gfx, "S", cx, cy + r + 10, "row", C.mid, "center");
-    text(gfx, "W", cx - r - 6, cy + 3, "row", C.mid, "center");
+    text(gfx, "E", cx + r + 10, cy + 3, "row", C.mid, "center");
+    text(gfx, "S", cx, cy + r + 9, "row", C.mid, "center");
+    text(gfx, "W", cx - r - 10, cy + 3, "row", C.mid, "center");
 
     const pulse = state.spinning ? Math.sin(now / 110) * 1.5 : 0;
     const angle = (state.heading * Math.PI) / 180;
@@ -92,6 +92,6 @@ export default defineApp<State>({
     text(gfx, "Mock magnetometer", 112, 81, "row", C.mid);
     text(gfx, "No sensor access", 112, 93, "row", C.mid);
     gauge(gfx, 112, 100, 134, 7, state.heading / 360);
-    text(gfx, "L/R 5   UP/DN 45   OK spin", 250, 126, "row", C.dim, "right", 150);
+    text(gfx, "L/R 5  UP/DN 45  OK spin", 8, 126, "row", C.dim, "left", 240);
   },
 });

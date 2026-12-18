@@ -96,7 +96,7 @@ export function Loader({ progress, error, leaving = false }: LoaderProps): React
                 className={`loader__log-line${
                   index === logLines.length - 1 ? " loader__log-line--current" : ""
                 }`}
-                key={`${index}-${line}`}
+                key={line}
               >
                 {line}
               </p>

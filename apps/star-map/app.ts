@@ -1,4 +1,4 @@
-import { C, breadcrumb, clamp, defineApp, fill, g, rule, text } from "../../src/flipper/custom";
+import { C, breadcrumb, clamp, defineApp, fill, g, text } from "../../src/flipper/custom";
 
 interface Pattern {
   name: string;
@@ -74,7 +74,7 @@ export default defineApp<State>({
 
   draw(gfx, { state, now }) {
     breadcrumb(gfx, "Star Map / simulated sky");
-    fill(gfx, 6, 31, 244, 84, C.black);
+    fill(gfx, 6, 31, 244, 82, C.black);
     const pattern = PATTERNS[state.index];
 
     for (let i = 0; i < 46; i += 1) {
@@ -86,7 +86,7 @@ export default defineApp<State>({
 
     const points = pattern.stars.map(([sx, sy]): [number, number] => [
       24 + clamp(sx * 200 + state.pan * 12, 0, 204),
-      38 + sy * 68,
+      52 + sy * 56,
     ]);
 
     gfx.strokeStyle = g(180);
@@ -109,7 +109,6 @@ export default defineApp<State>({
 
     text(gfx, pattern.name, 12, 43, "active", C.white);
     text(gfx, `${state.index + 1}/${PATTERNS.length}  PAN ${state.pan > 0 ? "+" : ""}${state.pan}`, 244, 43, "row", 215, "right");
-    rule(gfx, 6, 250, 114, C.dark);
-    text(gfx, "L/R or OK: next   UP/DN: pan   EDIT: labels", 8, 125, "row", C.dim, "left", 240);
+    text(gfx, "L/R/OK next  UP/DN pan  EDIT labels", 8, 126, "row", C.dim, "left", 240);
   },
 });

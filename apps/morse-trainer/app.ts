@@ -1,4 +1,4 @@
-import { C, breadcrumb, clamp, defineApp, fill, gauge, text } from "../../src/flipper/custom";
+import { C, breadcrumb, clamp, defineApp, fill, text } from "../../src/flipper/custom";
 
 const MORSE: Record<string, string> = {
   S: "...", O: "---", C: "-.-.", Q: "--.-", H: "....", E: ".", L: ".-..",
@@ -90,23 +90,22 @@ export default defineApp<State>({
     const progress = state.playing ? elapsed / total : 0;
 
     breadcrumb(gfx, "Morse Trainer / simulated signal");
-    text(gfx, state.revealed ? word.text : "_ ".repeat(word.text.length).trim(), 8, 57, "active", C.ink, "left", 190);
-    text(gfx, `WORD ${state.index + 1}/${WORDS.length} / ${word.text.length} chars`, 8, 69, "row", C.mid);
+    text(gfx, state.revealed ? word.text : "_ ".repeat(word.text.length).trim(), 8, 52, "active", C.ink, "left", 190);
+    text(gfx, `WORD ${state.index + 1}/${WORDS.length} / ${word.text.length} chars`, 8, 64, "row", C.mid);
 
     fill(gfx, 214, 38, 30, 30, C.ink);
     if (lampOn) fill(gfx, 218, 42, 22, 22, C.white);
     text(gfx, "LAMP", 229, 77, "title", C.dim, "center");
 
-    text(gfx, state.playing ? `SENDING ${Math.round(progress * 100)}%` : "READY / OK or RUN to send", 8, 83, "row", state.playing ? C.ink : C.mid);
+    text(gfx, state.playing ? `SENDING ${Math.round(progress * 100)}%` : "READY / OK or RUN to send", 8, 77, "row", state.playing ? C.ink : C.mid);
     const cellW = 236 / word.units.length;
     for (let i = 0; i < word.units.length; i += 1) {
       const x = 8 + i * cellW;
       const active = i === unitIndex;
-      fill(gfx, Math.round(x), 90, Math.max(1, Math.ceil(cellW) - 1), 8, word.units[i] ? C.black : 218);
-      if (active) fill(gfx, Math.round(x), 87, Math.max(2, Math.ceil(cellW) - 1), 2, C.ink);
+      fill(gfx, Math.round(x), 86, Math.max(1, Math.ceil(cellW) - 1), 7, word.units[i] ? C.black : 218);
+      if (active) fill(gfx, Math.round(x), 83, Math.max(2, Math.ceil(cellW) - 1), 2, C.ink);
     }
-    gauge(gfx, 8, 102, 240, 6, progress);
-    text(gfx, state.revealed ? word.pattern : "Pattern hidden / VIEW reveals", 8, 117, "row", state.revealed ? C.ink : C.dim, "left", 244);
-    text(gfx, "L/R word  VIEW reveal  EDIT reset  OK/RUN send", 6, 127, "row", C.dim, "left", 244);
+    text(gfx, state.revealed ? word.pattern : "Pattern hidden / VIEW reveals", 8, 108, "row", state.revealed ? C.ink : C.dim, "left", 244);
+    text(gfx, "L/R word  VIEW reveal  EDIT reset  RUN", 6, 126, "row", C.dim, "left", 244);
   },
 });

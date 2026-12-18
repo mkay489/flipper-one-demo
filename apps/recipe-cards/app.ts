@@ -75,7 +75,7 @@ export default defineApp<State>({
   status: "kitchen",
   runtime: "TypeScript · apps/recipe-cards",
   icon: "folder.png",
-  softKeys: ["Back", "Ingredients", "Power", "First", "Next"],
+  softKeys: ["Back", "List", "Power", "First", "Next"],
   initialState: { recipe: 0, step: 0 },
 
   onKey({ state, modal, toast }, key) {
@@ -121,8 +121,8 @@ export default defineApp<State>({
       text(gfx, line, 46, 60 + i * 14, "row", C.ink, "left", 204);
     });
 
-    rule(gfx, 4, 252, 100, C.divider);
-    gauge(gfx, 8, 106, 240, 6, (step + 1) / recipe.steps.length);
-    text(gfx, "VIEW ingredients  L/R step  UP/DN recipe", 8, 123, "row", C.dim, "left", 244);
+    rule(gfx, 4, 252, 97, C.divider);
+    gauge(gfx, 8, 103, 240, 6, (step + 1) / recipe.steps.length);
+    text(gfx, "VIEW ingredients  L/R step  UP/DN card", 8, 124, "row", C.dim, "left", 240);
   },
 });

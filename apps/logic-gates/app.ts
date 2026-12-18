@@ -63,9 +63,9 @@ export default defineApp<State>({
     text(gfx, `A=${state.a ? 1 : 0}  B=${state.b ? 1 : 0}`, 10, 44, "row", C.mid);
     text(gfx, `${gate.name} = ${result ? 1 : 0}`, 246, 46, "active", C.white, "right");
     selectedFrame(gfx, 8, 58, 112, 24, state.cursor === 0);
-    text(gfx, `INPUT A = ${state.a ? 1 : 0}`, 64, 75, "row", C.ink, "center");
+    text(gfx, `INPUT A = ${state.a ? 1 : 0}`, 64, 75, "row", state.cursor === 0 ? C.white : C.ink, "center");
     selectedFrame(gfx, 132, 58, 116, 24, state.cursor === 1);
-    text(gfx, `INPUT B = ${state.b ? 1 : 0}`, 190, 75, "row", C.ink, "center");
+    text(gfx, `INPUT B = ${state.b ? 1 : 0}`, 190, 75, "row", state.cursor === 1 ? C.white : C.ink, "center");
     GATES.forEach((item, index) => {
       const x = 8 + index * 48;
       const active = index === state.gate;

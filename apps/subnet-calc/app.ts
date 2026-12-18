@@ -86,7 +86,7 @@ export default defineApp<State>({
         { label: "Sample", value: hostIp },
       ];
       rows.forEach((row, index) => {
-        const y = 72 + index * 17;
+        const y = 68 + index * 16;
         text(gfx, row.label, 8, y, "row", C.mid);
         text(gfx, row.value, 248, y, "row", C.ink, "right", 180);
       });
@@ -95,7 +95,7 @@ export default defineApp<State>({
       text(gfx, `     ${bits(s.network).slice(18)}`, 8, 82, "row", C.ink);
       text(gfx, `MASK ${bits(s.mask).slice(0, 17)}`, 8, 97, "row", C.mid);
       text(gfx, `     ${bits(s.mask).slice(18)}`, 8, 110, "row", C.mid);
-      text(gfx, `Wildcard ${ip(s.wildcard)} · Sample ${hostIp}`, 8, 125, "row", C.dim, "left", 240);
+      text(gfx, `Wildcard ${ip(s.wildcard)} / Host ${hostIp}`, 8, 125, "row", C.dim, "left", 240);
     }
   },
 });

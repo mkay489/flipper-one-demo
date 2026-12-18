@@ -94,6 +94,6 @@ export default defineApp<State>({
     }
 
     selectedFrame(gfx, GRID_X + state.x * CELL_W, GRID_Y + state.y * CELL_H, CELL_W, CELL_H);
-    text(gfx, "D-pad move  OK/RUN paint  EDIT brush  VIEW clear", 6, 125, "row", C.dim, "left", 244);
+    text(gfx, "Move OK paint EDIT brush VIEW clear", 6, 125, "row", C.dim, "left", 244);
   },
 });

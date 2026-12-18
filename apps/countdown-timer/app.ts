@@ -96,7 +96,7 @@ export default defineApp<State>({
     text(gfx, `${presetLabel(total)} preset`, 10, 42, "row", C.mid);
     text(gfx, state.running ? "RUNNING" : done ? "DONE" : "PAUSED", 246, 42, "row", state.running ? C.white : C.dim, "right");
     gauge(gfx, 8, 82, 240, 10, 1 - seconds / total);
-    text(gfx, "UP/DN preset  L/R trim  RUN start/pause", 8, 108, "row", C.dim, "left", 240);
-    text(gfx, "VIEW resets · 10s trim works while paused", 8, 122, "row", C.mid, "left", 240);
+    text(gfx, "UP/DN preset  L/R trim  RUN start", 8, 108, "row", C.dim, "left", 240);
+    text(gfx, "VIEW resets / 10s trim while paused", 8, 122, "row", C.mid, "left", 240);
   },
 });

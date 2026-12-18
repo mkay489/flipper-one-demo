@@ -98,6 +98,6 @@ export default defineApp<State>({
     text(gfx, `H ${state.heads}`, 16, 110, "row", C.ink);
     text(gfx, `T ${state.tails}`, 128, 110, "row", C.ink, "center");
     text(gfx, `Streak ${state.streak}`, 240, 110, "row", C.ink, "right");
-    text(gfx, state.history.length ? `Last: ${state.history.join(" ")}` : "No flips yet", 8, 124, "row", C.dim, "center", 240);
+    text(gfx, state.history.length ? `Last: ${state.history.join(" ")}` : "No flips yet", 128, 124, "row", C.dim, "center");
   },
 });

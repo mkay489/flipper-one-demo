@@ -564,11 +564,11 @@ function drawNau(ctx: CanvasRenderingContext2D, s: LabAppState, now: number): vo
     );
   });
 
-  text(ctx, `OUT ${output} · 48 kHz · 16-bit`, 8, 115, "title", C.mid, "left", 240);
+  text(ctx, `OUT ${output} · 48 kHz · 16-bit`, 8, 113, "title", C.mid, "left", 240);
   if (s.running) {
     gauge(ctx, 8, 120, 240, 6, clamp((now - s.startedAt) / NAU_STEPS[NAU_STEPS.length - 1].at, 0, 1));
   } else {
-    text(ctx, up ? "ALSA card 0 ready" : "Card missing · press RUN", 8, 125, "title", up ? C.ink : C.dim);
+    text(ctx, up ? "ALSA card 0 ready" : "Card missing · press RUN", 8, 126, "title", up ? C.ink : C.dim);
   }
 }
 
@@ -1006,8 +1006,8 @@ function drawEthtester(ctx: CanvasRenderingContext2D, s: LabAppState, now: numbe
     const pairs = port === 0 ? "Pairs A-D PASS / 1000BASE-T" : "Pair B OPEN / Pair D SHORT";
     text(ctx, fit(ctx, pairs, "title", 240), 8, 125, "title", C.ink, "left", 240);
   } else {
-    text(ctx, "RUN tests all 8 pins", 128, 117, "title", C.mid, "center");
-    text(ctx, "RTL8211F RTCT / T568B", 128, 126, "title", C.dim, "center");
+    text(ctx, "RUN tests all 8 pins", 128, 113, "title", C.mid, "center");
+    text(ctx, "RTL8211F RTCT / T568B", 128, 125, "title", C.dim, "center");
   }
 }
 

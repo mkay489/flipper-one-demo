@@ -756,8 +756,8 @@
 
 .desk-top__badge {
   position: absolute;
-  top: -2px;
-  right: -3px;
+  top: -3px;
+  right: -4px;
   display: grid;
   place-items: center;
   min-width: 8px;

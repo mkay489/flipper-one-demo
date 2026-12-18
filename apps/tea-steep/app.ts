@@ -84,12 +84,11 @@ export default defineApp<State>({
     text(gfx, strength, 248, 79, "row", C.mid, "right");
     gauge(gfx, 8, 87, 240, 9, clamp(elapsed / target, 0, 1));
 
-    text(gfx, "TEA", 6, 113, "title", C.dim);
     TEAS.forEach((item, i) => {
-      const x = 20 + i * 46;
-      text(gfx, item.name, x + 19, 113, i === state.tea ? "row" : "title", i === state.tea ? C.ink : C.dim, "center", 42);
-      if (i === state.tea) fill(gfx, x, 116, 38, 2, C.black);
+      const x = 8 + i * 48;
+      text(gfx, item.name, x + 21, 107, i === state.tea ? "row" : "title", i === state.tea ? C.ink : C.dim, "center", 44);
+      if (i === state.tea) fill(gfx, x + 2, 110, 38, 2, C.black);
     });
-    text(gfx, "L/R tea  UP/DN +-15s  OK/RUN steep", 6, 127, "row", C.dim, "left", 244);
+    text(gfx, "L/R tea  UP/DN +-15s  OK/RUN steep", 6, 126, "row", C.dim, "left", 244);
   },
 });

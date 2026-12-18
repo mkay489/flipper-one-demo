@@ -92,14 +92,14 @@ export default defineApp<State>({
     text(gfx, "-50", left, 81, "row", C.mid);
     text(gfx, "0", center, 81, "row", C.ink, "center");
     text(gfx, "+50", right, 81, "row", C.mid, "right");
-    text(gfx, "cents", center, 96, "title", C.dim, "center");
+    text(gfx, "cents", center, 92, "title", C.dim, "center");
 
-    rule(gfx, 4, 252, 103, C.divider);
+    rule(gfx, 4, 252, 98, C.divider);
     STRINGS.forEach((item, i) => {
       const cx = 26 + i * 41;
-      text(gfx, item.name, cx, 118, i === state.string ? "active" : "title", i === state.string ? C.ink : C.mid, "center");
-      if (i === state.string) fill(gfx, cx - 11, 121, 22, 2, C.black);
+      text(gfx, item.name, cx, 109, i === state.string ? "active" : "title", i === state.string ? C.ink : C.mid, "center");
+      if (i === state.string) fill(gfx, cx - 11, 112, 22, 2, C.black);
     });
-    text(gfx, "OK pluck  RUN auto-tune  EDIT reset", 6, 127, "row", C.dim, "left", 244);
+    text(gfx, "OK pluck  RUN auto-tune  EDIT reset", 6, 126, "row", C.dim, "left", 244);
   },
 });

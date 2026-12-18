@@ -564,7 +564,7 @@ function drawGnss(ctx: CanvasRenderingContext2D, m: LabAppState, now: number): v
     const sa = SATS[selected];
     text(ctx, `Sel ${sa.id} ${sa.sys} / ${sa.snr} dB`, 110, 110, "title", C.dim, "left", 138);
   }
-  text(ctx, "GPS + GLO + GAL + BDS / M.2", 128, 128, "title", C.dim, "center", 240);
+  text(ctx, "GPS + GLO + GAL + BDS / M.2", 128, 126, "title", C.dim, "center", 240);
 }
 
 // ---------------------------------------------------------------------------

@@ -64,8 +64,9 @@ export default defineApp<State>({
     if (state.page === 0) {
       text(gfx, `${s.temp.toFixed(1)} C`, 8, 66, "active", C.ink);
       text(gfx, s.sky, 8, 79, "row", C.mid);
-      fillChamfer(gfx, 8, 86, 108, 20, { tl: 3, tr: 3, br: 3, bl: 3 }, C.black);
-      text(gfx, `FEELS ${Math.round(s.temp + 1)} C  RAIN ${s.rain.toFixed(1)} mm`, 14, 99, "row", C.white, "left", 98);
+      fillChamfer(gfx, 8, 86, 120, 20, { tl: 3, tr: 3, br: 3, bl: 3 }, C.black);
+      text(gfx, `FEELS ${Math.round(s.temp + 1)} C`, 14, 99, "title", C.white, "left", 56);
+      text(gfx, `RAIN ${s.rain.toFixed(1)}`, 122, 99, "title", C.white, "right", 56);
       const rows: Array<[string, string]> = [
         ["Humidity", `${s.hum}%`],
         ["Wind", `${s.wind} km/h`],
@@ -74,11 +75,11 @@ export default defineApp<State>({
         ["Air quality", `AQI ${s.aqi}`],
       ];
       rows.forEach(([label, value], i) => {
-        const y = 56 + i * 13;
+        const y = 56 + i * 12;
         text(gfx, label, 132, y, "row", C.mid);
         text(gfx, value, 248, y, "row", C.ink, "right");
       });
-      gauge(gfx, 132, 113, 116, 6, s.hum / 100);
+      gauge(gfx, 132, 108, 116, 5, s.hum / 100);
       text(gfx, "L/R page  UP/DN station  RUN next", 6, 126, "row", C.dim, "left", 244);
     } else if (state.page === 1) {
       FORECAST.forEach((f, i) => {
@@ -92,11 +93,11 @@ export default defineApp<State>({
       text(gfx, "4-day outlook / mock model", 8, 126, "row", C.dim);
     } else {
       text(gfx, "24 h temperature trend (mock)", 8, 57, "row", C.ink);
-      fill(gfx, 8, 63, 240, 36, C.white);
-      sparkline(gfx, 10, 66, 236, 30, now, state.station * 1.7 + 0.4, 0.5);
-      rule(gfx, 6, 250, 106, C.divider);
-      text(gfx, `Now ${s.temp.toFixed(1)} C   High 26 C   Low 11 C`, 8, 118, "row", C.mid);
-      text(gfx, "L/R page  UP/DN station", 8, 127, "row", C.dim);
+      fill(gfx, 8, 63, 240, 32, C.white);
+      sparkline(gfx, 10, 66, 236, 26, now, state.station * 1.7 + 0.4, 0.5);
+      rule(gfx, 6, 250, 97, C.divider);
+      text(gfx, `Now ${s.temp.toFixed(1)} C   High 26 C   Low 11 C`, 8, 110, "row", C.mid);
+      text(gfx, "L/R page  UP/DN station", 8, 126, "row", C.dim);
     }
   },
 });

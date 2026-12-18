@@ -84,10 +84,10 @@ export default defineApp<State>({
 
     PLANTS.forEach((item, i) => {
       const rowY = 57 + i * 13;
-      if (i === state.index) selectedFrame(gfx, 4, rowY - 10, 244, 13);
-      text(gfx, item.name, 9, rowY, i === state.index ? "active" : "row", C.ink, "left", 84);
-      gauge(gfx, 100, rowY - 7, 118, 6, state.moisture[i] / 100);
-      text(gfx, `${state.moisture[i]}%`, 248, rowY, "row", i === state.index ? C.ink : C.mid, "right");
+      if (i === state.index) selectedFrame(gfx, 4, rowY - 12, 244, 16);
+      text(gfx, item.name, 9, rowY, "row", C.ink, "left", 84);
+      gauge(gfx, 100, rowY - 7, 108, 6, state.moisture[i] / 100);
+      text(gfx, `${state.moisture[i]}%`, 244, rowY, "row", i === state.index ? C.ink : C.mid, "right");
     });
 
     text(gfx, `${plant.light} / water every ${plant.every} d`, 6, 124, "row", C.mid, "left", 244);

@@ -83,8 +83,8 @@ export default defineApp<State>({
     text(gfx, phaseName(state.day), 112, 66, "active", C.ink, "left", 138);
     text(gfx, `${illumination(state.day)}% lit`, 112, 84, "row", C.ink);
     text(gfx, `Next: ${state.day < 15 ? "Full" : "New"}`, 112, 100, "row", C.mid);
-    gauge(gfx, 112, 111, 134, 8, state.day / 29);
-    rule(gfx, 4, 252, 118, C.divider);
-    text(gfx, "L/R day   UP/DN 5d   OK/RUN auto   EDIT reset", 6, 126, "row", C.dim, "left", 244);
+    gauge(gfx, 112, 107, 134, 7, state.day / 29);
+    rule(gfx, 4, 252, 116, C.divider);
+    text(gfx, "L/R day UP/DN 5d OK auto EDIT reset", 6, 126, "row", C.dim, "left", 244);
   },
 });

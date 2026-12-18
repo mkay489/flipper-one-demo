@@ -84,13 +84,13 @@ export default defineApp<State>({
       }
       if (i === 0) text(gfx, "1", x + 7, 57, "row", active && flash ? C.white : C.ink, "center");
     }
-    text(gfx, state.running ? `TICK ${currentBeat + 1}/${state.beats}` : "STOPPED / OK or RUN to start", 120, 83, "row", state.running ? C.ink : C.mid, "left", 130);
+    text(gfx, state.running ? `TICK ${currentBeat + 1}/${state.beats}` : "STOPPED / OK to run", 120, 83, "row", state.running ? C.ink : C.mid, "left", 130);
 
-    gauge(gfx, 8, 95, 240, 8, (state.bpm - 40) / 200);
-    fill(gfx, 8 + Math.round(((120 - 40) / 200) * 240), 95, 1, 8, C.dim);
-    text(gfx, "40", 10, 114, "title", C.dim);
-    text(gfx, "120", 8 + Math.round(((120 - 40) / 200) * 240), 114, "title", C.dim, "center");
-    text(gfx, "240", 244, 114, "title", C.dim, "right");
-    text(gfx, "L/R BPM  UP/DN beats  OK/RUN run", 6, 127, "row", C.dim, "left", 244);
+    gauge(gfx, 8, 93, 240, 8, (state.bpm - 40) / 200);
+    fill(gfx, 8 + Math.round(((120 - 40) / 200) * 240), 93, 1, 8, C.dim);
+    text(gfx, "40", 10, 112, "title", C.dim);
+    text(gfx, "120", 8 + Math.round(((120 - 40) / 200) * 240), 112, "title", C.dim, "center");
+    text(gfx, "240", 244, 112, "title", C.dim, "right");
+    text(gfx, "L/R BPM  UP/DN beats  OK/RUN run", 6, 126, "row", C.dim, "left", 244);
   },
 });

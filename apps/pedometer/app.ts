@@ -74,9 +74,9 @@ export default defineApp<State>({
     const km = (state.steps * 0.00076).toFixed(2);
     const kcal = Math.round(state.steps * 0.04);
     const remaining = Math.max(0, state.goal - state.steps);
-    text(gfx, `Distance ${km} km`, 8, 104, "row", C.ink);
-    text(gfx, `Energy ${kcal} kcal`, 248, 104, "row", C.ink, "right");
-    text(gfx, remaining === 0 ? "Goal reached / mock sensor" : `${remaining} steps to goal`, 8, 116, "row", C.mid);
-    text(gfx, "UP/DN +-100  OK +250  RUN auto-walk", 6, 127, "row", C.dim, "left", 244);
+    text(gfx, `Distance ${km} km`, 8, 101, "row", C.ink);
+    text(gfx, `Energy ${kcal} kcal`, 248, 101, "row", C.ink, "right");
+    text(gfx, remaining === 0 ? "Goal reached / mock sensor" : `${remaining} steps to goal`, 8, 113, "row", C.mid);
+    text(gfx, "UP/DN +-100  OK +250  RUN auto-walk", 6, 126, "row", C.dim, "left", 244);
   },
 });

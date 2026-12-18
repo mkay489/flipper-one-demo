@@ -91,6 +91,6 @@ export default defineApp<State>({
       text(gfx, `x${item.qty}`, 246, y + 13, "row", item.done ? C.mid : C.ink, "right");
     });
     rule(gfx, 8, 248, 113, C.rule);
-    text(gfx, "OK toggle  L/R qty  VIEW add  EDIT clear", 8, 124, "row", C.dim, "left", 240);
+    text(gfx, "OK toggle L/R qty VIEW add EDIT clear", 8, 124, "row", C.dim, "left", 240);
   },
 });

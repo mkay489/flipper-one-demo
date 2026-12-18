@@ -128,13 +128,13 @@ export default defineApp<State>({
     text(gfx, `${fmt(state.value)} ${source.name}`, 10, 45, "active", C.white);
     text(gfx, "SOURCE", 246, 45, "row", C.mid, "right");
     cat.units.forEach((unit, index) => {
-      const y = 60 + index * 15;
+      const y = 64 + index * 14;
       const active = index === state.unit;
       text(gfx, unit.name, 10, y, "row", active ? C.ink : C.mid);
       if (active) text(gfx, "in", 40, y, "title", C.dim);
       text(gfx, fmt(fromBase(state.category, index, base)), 246, y, "row", C.ink, "right");
       if (index < cat.units.length - 1) rule(gfx, 8, 248, y + 4, C.rule);
     });
-    text(gfx, `${cat.units.length} units · L/R value · VIEW unit`, 8, 123, "row", C.dim, "left", 240);
+    text(gfx, "UP/DN category  L/R value  VIEW unit", 8, 123, "row", C.dim, "left", 240);
   },
 });

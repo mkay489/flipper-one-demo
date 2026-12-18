@@ -56,7 +56,7 @@ export default defineApp<State>({
     text(gfx, `x${state.step}`, 248, 77, "row", C.ink, "right");
     text(gfx, "Last key", 8, 93, "row", C.mid);
     text(gfx, state.lastKey, 248, 93, "row", C.ink, "right");
-    gauge(gfx, 8, 102, 240, 9, (state.count % 10) / 10);
-    text(gfx, "OK add  L/R step  VIEW reset", 128, 124, "row", C.dim, "center", 244);
+    gauge(gfx, 8, 101, 240, 8, (state.count % 10) / 10);
+    text(gfx, "OK add  L/R step  VIEW reset", 128, 122, "row", C.dim, "center", 244);
   },
 });

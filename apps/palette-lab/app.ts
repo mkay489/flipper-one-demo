@@ -134,7 +134,7 @@ export default defineApp<State>({
         gauge(gfx, 76, y + 3, 108, 7, swatch.tone);
         text(gfx, swatch.hex, 246, y + 10, "title", C.ink, "right");
       });
-      text(gfx, "L/R palette  UP/DN swatch  VIEW swatches", 8, 125, "row", C.dim, "left", 240);
+      text(gfx, "L/R palette  UP/DN swatch  VIEW bars", 8, 125, "row", C.dim, "left", 240);
     }
   },
 });

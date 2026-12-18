@@ -94,17 +94,16 @@ export default defineApp<State>({
     text(gfx, state.done ? "DONE" : state.running ? "BREWING" : "READY", 248, 60, "active", C.ink, "right");
     text(gfx, `${method.stages[stage].label} ${stage + 1}/${method.stages.length}`, 248, 76, "row", C.mid, "right");
 
-    gauge(gfx, 8, 85, 240, 9, clamp(elapsed / target, 0, 1));
+    gauge(gfx, 8, 84, 240, 8, clamp(elapsed / target, 0, 1));
     method.stages.forEach((item) => {
       const x = 8 + Math.round((item.at / target) * 238);
-      fill(gfx, x, 85, 2, 9, C.black);
+      fill(gfx, x, 84, 2, 8, C.black);
     });
-    text(gfx, "Stage marks", 6, 103, "title", C.dim);
     method.stages.forEach((item, i) => {
       const colW = Math.floor(242 / method.stages.length);
       const x = 8 + i * colW + Math.floor(colW / 2);
-      text(gfx, `${item.label} ${mmss(item.at)}`, x, 116, i === stage ? "row" : "title", i === stage ? C.ink : C.mid, "center", colW - 2);
+      text(gfx, `${item.label} ${mmss(item.at)}`, x, 111, i === stage ? "row" : "title", i === stage ? C.ink : C.mid, "center", colW - 2);
     });
-    text(gfx, "L/R method  UP/DN cups  OK/RUN start", 6, 127, "row", C.dim, "left", 244);
+    text(gfx, "L/R method  UP/DN cups  OK/RUN start", 6, 126, "row", C.dim, "left", 244);
   },
 });

@@ -71,12 +71,12 @@ export default defineApp<State>({
       const h = Math.max(2, Math.round((clamp(hours, 0, 10) / 10) * maxH));
       fill(gfx, x, baseY - h, 20, h, i === state.selected ? C.black : 166);
       if (i === state.selected) fill(gfx, x, baseY - h - 2, 20, 2, C.black);
-      text(gfx, DAYS[i].slice(0, 1), x + 10, 101, "row", i === state.selected ? C.ink : C.mid, "center");
+      text(gfx, DAYS[i].slice(0, 1), x + 10, 99, "row", i === state.selected ? C.ink : C.mid, "center");
     });
 
-    rule(gfx, 4, 252, 106, C.divider);
-    text(gfx, `Average ${avg.toFixed(2)} h`, 6, 117, "row", C.ink);
-    text(gfx, `${avg >= 8 ? "+" : ""}${(avg - 8).toFixed(2)} h vs goal / ${quality(avg)}`, 250, 117, "row", C.mid, "right", 150);
-    text(gfx, "L/R 0.25h  UP/DN day  OK next  RUN 8h", 6, 127, "row", C.dim, "left", 244);
+    rule(gfx, 4, 252, 102, C.divider);
+    text(gfx, `Avg ${avg.toFixed(2)} h · ${quality(avg)}`, 6, 113, "row", C.ink, "left", 168);
+    text(gfx, `${avg >= 8 ? "+" : ""}${(avg - 8).toFixed(2)} h vs 8h`, 250, 113, "row", C.mid, "right", 80);
+    text(gfx, "L/R 0.25h  UP/DN day  OK next  RUN 8h", 6, 126, "row", C.dim, "left", 244);
   },
 });

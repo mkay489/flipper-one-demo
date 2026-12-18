@@ -70,20 +70,19 @@ export default defineApp<State>({
     const totalSpent = state.spent.reduce((sum, value) => sum + value, 0);
     const left = state.budget - totalSpent;
     breadcrumb(gfx, state.adjustBudget ? "Budget Planner / Plan" : "Budget Planner / Spend");
-    fill(gfx, 4, 28, 248, 24, C.black);
-    text(gfx, money(state.budget), 10, 45, "active", C.white);
-    text(gfx, state.adjustBudget ? "BUDGET L/R" : "BUDGET", 246, 36, "row", C.mid, "right");
-    text(gfx, `left ${money(left)}`, 246, 46, "row", left >= 0 ? C.white : C.mid, "right");
+    fill(gfx, 4, 28, 248, 23, C.black);
+    text(gfx, money(state.budget), 10, 44, "active", C.white);
+    text(gfx, state.adjustBudget ? "ADJUST L/R" : `LEFT ${money(left)}`, 246, 43, "row", state.adjustBudget || left >= 0 ? C.white : C.mid, "right");
     CATEGORIES.forEach((category, index) => {
-      const y = 55 + index * 14;
+      const y = 54 + index * 13;
       const envelope = state.budget * category.share;
       const spent = state.spent[index];
-      if (index === state.cursor) selectedFrame(gfx, 4, y, 248, 14);
-      text(gfx, category.name, 9, y + 11, "row", C.ink, "left", 60);
-      gauge(gfx, 72, y + 3, 82, 6, spent / Math.max(1, envelope));
-      text(gfx, `${money(spent)}/${money(envelope)}`, 246, y + 11, "title", C.ink, "right");
+      if (index === state.cursor) selectedFrame(gfx, 4, y, 248, 13);
+      text(gfx, category.name, 9, y + 10, "row", C.ink, "left", 62);
+      gauge(gfx, 72, y + 3, 82, 5, spent / Math.max(1, envelope));
+      text(gfx, `${money(spent)}/${money(envelope)}`, 246, y + 10, "title", C.ink, "right");
     });
-    rule(gfx, 8, 248, 112, C.rule);
+    rule(gfx, 8, 248, 110, C.rule);
     text(gfx, `Spent ${money(totalSpent)}  L/R ${state.adjustBudget ? "budget" : "spend"}`, 8, 125, "row", C.dim, "left", 240);
   },
 });

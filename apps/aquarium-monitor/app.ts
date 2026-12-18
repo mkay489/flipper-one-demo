@@ -62,9 +62,9 @@ export default defineApp<State>({
     if (state.page === 0) {
       const heaterOn = state.equipment[1];
       WATER_BASE.forEach((base, i) => {
-        const rowY = 60 + i * 14;
+        const rowY = 61 + i * 16;
         const live = i === 0 && !heaterOn ? { ...base, value: "23.6 C", fraction: 0.42, status: "LOW" } : base;
-        if (i === state.cursor) selectedFrame(gfx, 4, rowY - 10, 244, 14);
+        if (i === state.cursor) selectedFrame(gfx, 4, rowY - 13, 244, 16);
         text(gfx, live.label, 9, rowY, i === state.cursor ? "active" : "row", C.ink, "left", 100);
         text(gfx, live.value, 168, rowY, "row", C.ink, "right");
         text(gfx, live.status, 248, rowY, "row", live.status === "OK" ? C.mid : C.ink, "right");
